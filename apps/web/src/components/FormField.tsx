@@ -1,10 +1,36 @@
-import { FormFieldConfig } from './ResourceCrudPage/types';
+import { FormFieldConfig, RelationSelectFieldConfig } from './ResourceCrudPage/types';
 
 interface FormFieldProps<T> {
   field: FormFieldConfig<T>;
   value: unknown;
   error?: string;
   onChange: (value: unknown) => void;
+}
+
+function RelationSelectField<T>({
+  field,
+  value,
+  onChange,
+}: {
+  field: RelationSelectFieldConfig<T>;
+  value: unknown;
+  onChange: (value: unknown) => void;
+}) {
+  const { data } = field.useOptions();
+  return (
+    <select
+      value={String(value ?? '')}
+      onChange={(e) => onChange(e.target.value)}
+      className="w-full rounded border border-gray-300 p-2"
+    >
+      <option value="">Selecione...</option>
+      {(data ?? []).map((opt) => (
+        <option key={opt._id} value={opt._id}>
+          {opt.label}
+        </option>
+      ))}
+    </select>
+  );
 }
 
 export function FormField<T>({ field, value, error, onChange }: FormFieldProps<T>) {
@@ -22,6 +48,8 @@ export function FormField<T>({ field, value, error, onChange }: FormFieldProps<T
           checked={Boolean(value)}
           onChange={(e) => onChange(e.target.checked)}
         />
+      ) : field.type === 'relation-select' ? (
+        <RelationSelectField field={field} value={value} onChange={onChange} />
       ) : field.type === 'select' ? (
         <select
           id={inputId}
