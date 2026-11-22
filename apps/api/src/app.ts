@@ -12,6 +12,7 @@ import { channelsRouter } from './routes/channels';
 import { printableModelsRouter } from './routes/printableModels';
 import { printJobsRouter } from './routes/printJobs';
 import { pricingRouter } from './routes/pricing';
+import { salesRouter } from './routes/sales';
 
 export function createApp(): Express {
   const app = express();
@@ -33,6 +34,7 @@ export function createApp(): Express {
   app.use('/api/printable-models', printableModelsRouter);
   app.use('/api/print-jobs', printJobsRouter);
   app.use('/api/pricing', pricingRouter);
+  app.use('/api/sales', salesRouter);
 
   app.use(errorHandler);
   return app;
