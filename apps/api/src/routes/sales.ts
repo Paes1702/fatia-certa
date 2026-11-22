@@ -100,7 +100,24 @@ salesRouter.post('/', async (req, res) => {
   } catch (err) {
     // Evita uma venda "órfã" sem crédito nas reservas — sem transação Mongo
     // disponível (instância standalone), desfazemos a venda manualmente.
-    await SaleModel.findByIdAndDelete(sale._id);
+    // Compensação em duas etapas, melhor esforço: se `.create([...])` falhou
+    // parcialmente (ex.: persistiu a 1ª entrada e falhou na validação da 2ª),
+    // pode haver lançamentos órfãos apontando para esta Sale que estamos prestes
+    // a excluir — removemos esses lançamentos primeiro. Cada etapa é isolada em
+    // seu próprio try/catch para que uma falha na limpeza não mascare o erro
+    // original (e nunca o substitua).
+    try {
+      await ReserveLedgerEntryModel.deleteMany({ relatedSaleId: sale._id });
+    } catch (cleanupErr) {
+      // eslint-disable-next-line no-console
+      console.error('Falha ao limpar lançamentos de reserva órfãos durante rollback:', cleanupErr);
+    }
+    try {
+      await SaleModel.findByIdAndDelete(sale._id);
+    } catch (cleanupErr) {
+      // eslint-disable-next-line no-console
+      console.error('Falha ao excluir Sale durante rollback:', cleanupErr);
+    }
     throw err;
   }
 
