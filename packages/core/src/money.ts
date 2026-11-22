@@ -1,3 +1,3 @@
 export function roundCurrency(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
+  return Math.round(Number(`${value.toFixed(10)}e2`)) / 100;
 }
