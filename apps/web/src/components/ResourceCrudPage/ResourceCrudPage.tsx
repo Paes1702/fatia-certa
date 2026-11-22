@@ -2,13 +2,17 @@ import { useState } from 'react';
 import { FormField } from '../FormField';
 import { ColumnConfig, FormFieldConfig } from './types';
 
+interface MutationResult<TInput> {
+  mutate: (data: TInput, opts?: { onSuccess?: () => void; onError?: (e: unknown) => void }) => void;
+  isPending: boolean;
+}
+
 interface ResourceCrudPageProps<T extends { _id: string }> {
   resourceName: string;
   useList: () => { data: T[] | undefined; isLoading: boolean; error: unknown };
-  useCreate: () => {
-    mutate: (data: Partial<T>, opts?: { onSuccess?: () => void; onError?: (e: unknown) => void }) => void;
-    isPending: boolean;
-  };
+  useCreate: () => MutationResult<Partial<T>>;
+  useUpdate: () => MutationResult<{ id: string; data: Partial<T> }>;
+  useDelete: () => MutationResult<string>;
   columns: ColumnConfig<T>[];
   formFields: FormFieldConfig<T>[];
 }
@@ -17,26 +21,49 @@ export function ResourceCrudPage<T extends { _id: string }>({
   resourceName,
   useList,
   useCreate,
+  useUpdate,
+  useDelete,
   columns,
   formFields,
 }: ResourceCrudPageProps<T>) {
   const { data, isLoading, error } = useList();
   const createMutation = useCreate();
+  const updateMutation = useUpdate();
+  const deleteMutation = useDelete();
+
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [formValues, setFormValues] = useState<Record<string, unknown>>({});
   const [formError, setFormError] = useState<string | null>(null);
 
   function openCreateModal() {
+    setEditingId(null);
     setFormValues({});
     setFormError(null);
     setModalOpen(true);
   }
 
+  function openEditModal(item: T) {
+    setEditingId(item._id);
+    setFormValues({ ...item });
+    setFormError(null);
+    setModalOpen(true);
+  }
+
   function handleSubmit() {
-    createMutation.mutate(formValues as Partial<T>, {
-      onSuccess: () => setModalOpen(false),
-      onError: (e) => setFormError(e instanceof Error ? e.message : 'Erro ao salvar'),
-    });
+    const onSuccess = () => setModalOpen(false);
+    const onError = (e: unknown) => setFormError(e instanceof Error ? e.message : 'Erro ao salvar');
+
+    if (editingId) {
+      updateMutation.mutate({ id: editingId, data: formValues as Partial<T> }, { onSuccess, onError });
+    } else {
+      createMutation.mutate(formValues as Partial<T>, { onSuccess, onError });
+    }
+  }
+
+  function handleDelete(id: string) {
+    if (!window.confirm('Tem certeza que deseja excluir?')) return;
+    deleteMutation.mutate(id);
   }
 
   if (isLoading) return <p className="p-4">Carregando...</p>;
@@ -58,6 +85,7 @@ export function ResourceCrudPage<T extends { _id: string }>({
                 {col.label}
               </th>
             ))}
+            <th className="p-2">Ações</th>
           </tr>
         </thead>
         <tbody>
@@ -68,6 +96,14 @@ export function ResourceCrudPage<T extends { _id: string }>({
                   {col.format ? col.format(item[col.key]) : String(item[col.key] ?? '')}
                 </td>
               ))}
+              <td className="p-2">
+                <button onClick={() => openEditModal(item)} className="text-blue-600 mr-2">
+                  Editar
+                </button>
+                <button onClick={() => handleDelete(item._id)} className="text-red-600">
+                  Excluir
+                </button>
+              </td>
             </tr>
           ))}
         </tbody>
@@ -76,7 +112,9 @@ export function ResourceCrudPage<T extends { _id: string }>({
       {modalOpen && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center">
           <div className="bg-white rounded p-4 w-96">
-            <h3 className="font-semibold mb-3">Novo {resourceName}</h3>
+            <h3 className="font-semibold mb-3">
+              {editingId ? `Editar ${resourceName}` : `Novo ${resourceName}`}
+            </h3>
             {formError && <p className="mb-2 text-sm text-red-600">{formError}</p>}
             {formFields.map((field) => (
               <FormField
@@ -92,7 +130,7 @@ export function ResourceCrudPage<T extends { _id: string }>({
               </button>
               <button
                 onClick={handleSubmit}
-                disabled={createMutation.isPending}
+                disabled={createMutation.isPending || updateMutation.isPending}
                 className="rounded bg-blue-600 px-3 py-1.5 text-white text-sm"
               >
                 Salvar
