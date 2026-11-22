@@ -1,10 +1,10 @@
 import { calculateCostBreakdown, CostBreakdown, EnergyConfig, FilamentTypeCostInfo } from '@fatia-certa/core';
 import { PrintableModelModel } from '../models/PrintableModel';
 import { FilamentTypeModel } from '../models/FilamentType';
-import { MaintenanceItemModel } from '../models/MaintenanceItem';
 import { PrinterAssetModel } from '../models/PrinterAsset';
 import { getWeightedAvgPricePaidPerKg } from '../routes/filamentSpools';
 import { getOrCreateEnergyConfig } from './energyConfigService';
+import { getOrCreateMaintenanceItems } from './maintenanceItemsService';
 import { getFailureRatePercent } from '../routes/printJobs';
 import { AppError } from '../errors/AppError';
 
@@ -42,7 +42,7 @@ export async function buildCostBreakdownForModel(
   }
 
   const energyConfig = await getOrCreateEnergyConfig();
-  const maintenanceItems = await MaintenanceItemModel.find();
+  const maintenanceItems = await getOrCreateMaintenanceItems();
   const failureRatePercent = await getFailureRatePercent(modelId);
 
   return calculateCostBreakdown({

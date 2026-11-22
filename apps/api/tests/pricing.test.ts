@@ -131,4 +131,74 @@ describe('POST /api/pricing/quote', () => {
     });
     expect(res.status).toBe(400);
   });
+
+  it('usa os itens de manutenção padrão (auto-seed) mesmo sem chamar GET /api/maintenance-items antes', async () => {
+    const app = getTestApp();
+
+    const filamentType = await FilamentTypeModel.create({
+      name: 'PLA Basic Preto',
+      material: 'PLA',
+      brand: 'Bambu Lab',
+      color: 'Preto',
+      replacementPricePerKg: 120,
+    });
+    await FilamentSpoolModel.create({
+      filamentTypeId: filamentType._id,
+      weightBoughtG: 1000,
+      priceBoughtBRL: 100,
+      purchaseDate: new Date(),
+      remainingG: 1000,
+    });
+    // Deliberadamente NÃO cria MaintenanceItem nem chama GET /api/maintenance-items.
+    await PrinterAssetModel.create({ name: 'A1+AMS', purchasePriceBRL: 4000, lifespanHours: 4000 });
+    await EnergyConfigModel.create({
+      _id: 'singleton',
+      tariffPerKwhBRL: 0.8,
+      currentFlag: 'verde',
+      flagSurchargePer100KwhBRL: { verde: 0, amarela: 2.0, vermelha1: 4.5, vermelha2: 7.9 },
+      printerAveragePowerW: 150,
+    });
+    await FiscalConfigModel.create({
+      _id: 'singleton',
+      mei: { dasMonthlyBRL: 76, annualRevenueLimitBRL: 81000 },
+      simples: {
+        brackets: [
+          { revenueUpToBRL: 180000, effectiveRatePercent: 0.06 },
+          { revenueUpToBRL: 360000, effectiveRatePercent: 0.112 },
+          { revenueUpToBRL: null, effectiveRatePercent: 0.135 },
+        ],
+      },
+      atualizadoEm: new Date('2026-11-22'),
+    });
+    const channel = await ChannelModel.create({
+      name: 'Mercado Livre',
+      type: 'marketplace',
+      feePercent: 0.1,
+      fixedFeeBRL: 1.5,
+      paymentFeePercent: 0.05,
+      requiresInvoice: true,
+    });
+    const printableModel = await PrintableModelModel.create({
+      name: 'Vaso',
+      filamentUsages: [{ filamentTypeId: filamentType._id, grams: 50 }],
+      printTimeMinutes: 120,
+      postProcessingMinutes: 30,
+    });
+
+    expect(await MaintenanceItemModel.countDocuments()).toBe(0);
+
+    const res = await request(app).post('/api/pricing/quote').send({
+      modelId: printableModel._id.toString(),
+      channelId: channel._id.toString(),
+      desiredProfitBRL: 10,
+      laborCostPerHourBRL: 20,
+      packagingCostBRL: 2,
+      estimatedSalesPerMonth: 15,
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.costBreakdown.wearCostBRL).toBeGreaterThan(0);
+    // Confirma que o auto-seed de fato populou a coleção (os 7 itens padrão).
+    expect(await MaintenanceItemModel.countDocuments()).toBe(7);
+  });
 });
