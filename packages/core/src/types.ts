@@ -36,3 +36,18 @@ export interface ChannelFees {
 }
 
 export type FiscalRegime = 'pf' | 'mei' | 'simples';
+
+export interface SimplesBracket {
+  revenueUpToBRL: number;
+  effectiveRatePercent: number;
+}
+
+export interface FiscalConfig {
+  mei: {
+    dasMonthlyBRL: number;
+    annualRevenueLimitBRL: number;
+  };
+  simples: {
+    brackets: SimplesBracket[];
+  };
+}
