@@ -64,4 +64,10 @@ describe('FilamentType CRUD', () => {
     const getRes = await request(app).get(`/api/filament-types/${id}`);
     expect(getRes.status).toBe(404);
   });
+
+  it('retorna 400 (não 500) para um ObjectId malformado', async () => {
+    const app = getTestApp();
+    const res = await request(app).get('/api/filament-types/not-a-valid-object-id');
+    expect(res.status).toBe(400);
+  });
 });
