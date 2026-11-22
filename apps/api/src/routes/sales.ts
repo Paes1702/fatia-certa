@@ -80,22 +80,29 @@ salesRouter.post('/', async (req, res) => {
     reserveContributions,
   });
 
-  await ReserveLedgerEntryModel.create([
-    {
-      reserveType: 'filament',
-      direction: 'credit',
-      amountBRL: reserveContributions.filamentReserveBRL * data.quantity,
-      relatedSaleId: sale._id,
-      note: `Venda ${sale._id}`,
-    },
-    {
-      reserveType: 'maintenance',
-      direction: 'credit',
-      amountBRL: reserveContributions.maintenanceReserveBRL * data.quantity,
-      relatedSaleId: sale._id,
-      note: `Venda ${sale._id}`,
-    },
-  ]);
+  try {
+    await ReserveLedgerEntryModel.create([
+      {
+        reserveType: 'filament',
+        direction: 'credit',
+        amountBRL: reserveContributions.filamentReserveBRL * data.quantity,
+        relatedSaleId: sale._id,
+        note: `Venda ${sale._id}`,
+      },
+      {
+        reserveType: 'maintenance',
+        direction: 'credit',
+        amountBRL: reserveContributions.maintenanceReserveBRL * data.quantity,
+        relatedSaleId: sale._id,
+        note: `Venda ${sale._id}`,
+      },
+    ]);
+  } catch (err) {
+    // Evita uma venda "órfã" sem crédito nas reservas — sem transação Mongo
+    // disponível (instância standalone), desfazemos a venda manualmente.
+    await SaleModel.findByIdAndDelete(sale._id);
+    throw err;
+  }
 
   res.status(201).json(sale);
 });

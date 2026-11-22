@@ -77,7 +77,7 @@ describe('POST /api/sales', () => {
     const res = await request(app).post('/api/sales').send({
       modelId: printableModel._id.toString(),
       channelId: channel._id.toString(),
-      quantity: 1,
+      quantity: 3,
       fiscalRegime: 'pf',
       desiredProfitBRL: 10,
       laborCostPerHourBRL: 20,
@@ -87,6 +87,8 @@ describe('POST /api/sales', () => {
 
     expect(res.status).toBe(201);
     expect(res.body.priceBRL).toBeGreaterThan(0);
+    // reserveContributions no documento da Sale são POR UNIDADE (não multiplicadas) —
+    // vêm do fixture da Task 22: filamento=6, manutenção=0.64.
     expect(res.body.reserveContributions.filamentReserveBRL).toBe(6);
     expect(res.body.reserveContributions.maintenanceReserveBRL).toBe(0.64);
 
@@ -96,5 +98,11 @@ describe('POST /api/sales', () => {
       'filament',
       'maintenance',
     ]);
+
+    const filamentEntry = ledgerEntries.find((e) => e.reserveType === 'filament');
+    const maintenanceEntry = ledgerEntries.find((e) => e.reserveType === 'maintenance');
+    // amountBRL no ledger deve ser o valor por unidade × quantity (3): 6*3=18, 0.64*3=1.92
+    expect(filamentEntry?.amountBRL).toBe(18);
+    expect(maintenanceEntry?.amountBRL).toBe(1.92);
   });
 });
