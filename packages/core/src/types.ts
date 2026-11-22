@@ -16,3 +16,9 @@ export interface EnergyConfig {
   flagSurchargePer100KwhBRL: Record<TariffFlag, number>;
   printerAveragePowerW: number;
 }
+
+export interface MaintenanceItem {
+  name: string;
+  replacementCostBRL: number;
+  lifespanHours: number;
+}
