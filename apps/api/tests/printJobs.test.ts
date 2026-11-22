@@ -50,4 +50,13 @@ describe('getFailureRatePercent', () => {
     const rate = await getFailureRatePercent(modelId.toString());
     expect(rate).toBe(0.25);
   });
+
+  it('limita (cap) a taxa de falha em 0.5 quando a amostra é pequena e falhou 100%', async () => {
+    const modelId = new mongoose.Types.ObjectId();
+    await PrintJobModel.create([
+      { modelId, source: 'manual', actualPrintTimeMinutes: 180, success: false, failureReason: 'spaghetti', date: new Date() },
+    ]);
+    const rate = await getFailureRatePercent(modelId.toString());
+    expect(rate).toBe(0.5);
+  });
 });

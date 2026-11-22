@@ -30,5 +30,10 @@ export async function getFailureRatePercent(modelId: string): Promise<number> {
   const jobs = await PrintJobModel.find({ modelId });
   if (jobs.length === 0) return 0;
   const failures = jobs.filter((j) => !j.success).length;
-  return failures / jobs.length;
+  const rawRate = failures / jobs.length;
+  // Nunca confiar em mais de 50% de taxa de falha vinda de uma amostra pequena
+  // (ex.: 1 impressão registrada e ela falhou = 100%, o que faria o core rejeitar
+  // a cotação permanentemente). Isto é um teto pragmático de segurança, não uma
+  // afirmação estatística.
+  return Math.min(rawRate, 0.5);
 }
