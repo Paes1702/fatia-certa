@@ -2,9 +2,10 @@ FROM node:20-alpine AS builder
 WORKDIR /repo
 RUN corepack enable && corepack prepare pnpm@9.12.0 --activate
 COPY pnpm-workspace.yaml package.json ./
+COPY pnpm-lock.yaml ./
 COPY packages/core/package.json packages/core/package.json
 COPY apps/api/package.json apps/api/package.json
-RUN pnpm install
+RUN pnpm install --frozen-lockfile
 COPY packages/core packages/core
 COPY apps/api apps/api
 RUN pnpm --filter @fatia-certa/core build
