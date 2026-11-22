@@ -58,4 +58,28 @@ describe('compareFiscalRegimes', () => {
       })
     ).toThrow('estimatedSalesPerMonth must be > 0 to allocate the MEI DAS per sale');
   });
+
+  it('marca overAnnualLimit como true quando o faturamento passa do limite do MEI', () => {
+    const result = compareFiscalRegimes({
+      totalCostReplacementBRL: 23.2,
+      desiredProfitBRL: 10,
+      channel,
+      fiscalConfig,
+      estimatedSalesPerMonth: 20,
+      trailing12MonthRevenueBRL: 90000,
+    });
+    expect(result.mei.overAnnualLimit).toBe(true);
+  });
+
+  it('não marca overAnnualLimit no limite exato do MEI (comparação é estritamente maior que)', () => {
+    const result = compareFiscalRegimes({
+      totalCostReplacementBRL: 23.2,
+      desiredProfitBRL: 10,
+      channel,
+      fiscalConfig,
+      estimatedSalesPerMonth: 20,
+      trailing12MonthRevenueBRL: fiscalConfig.mei.annualRevenueLimitBRL,
+    });
+    expect(result.mei.overAnnualLimit).toBe(false);
+  });
 });
