@@ -22,3 +22,9 @@ export interface MaintenanceItem {
   replacementCostBRL: number;
   lifespanHours: number;
 }
+
+export interface PrinterAsset {
+  name: string;
+  purchasePriceBRL: number;
+  lifespanHours: number;
+}
