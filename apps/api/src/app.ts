@@ -7,6 +7,7 @@ import { filamentSpoolsRouter } from './routes/filamentSpools';
 import { maintenanceItemsRouter } from './routes/maintenanceItems';
 import { printerAssetsRouter } from './routes/printerAssets';
 import { energyConfigRouter } from './routes/energyConfig';
+import { fiscalConfigRouter } from './routes/fiscalConfig';
 
 export function createApp(): Express {
   const app = express();
@@ -23,6 +24,7 @@ export function createApp(): Express {
   app.use('/api/maintenance-items', maintenanceItemsRouter);
   app.use('/api/printer-assets', printerAssetsRouter);
   app.use('/api/energy-config', energyConfigRouter);
+  app.use('/api/fiscal-config', fiscalConfigRouter);
 
   app.use(errorHandler);
   return app;
