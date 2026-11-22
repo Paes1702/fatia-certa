@@ -28,3 +28,11 @@ export interface PrinterAsset {
   purchasePriceBRL: number;
   lifespanHours: number;
 }
+
+export interface ChannelFees {
+  feePercent: number;
+  fixedFeeBRL: number;
+  paymentFeePercent: number;
+}
+
+export type FiscalRegime = 'pf' | 'mei' | 'simples';
