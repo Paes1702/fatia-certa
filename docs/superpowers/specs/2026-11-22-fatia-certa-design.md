@@ -44,6 +44,7 @@ Testes: Jest em `core` (unitário, sem mocks — é tudo função pura), Jest + 
 - **`reserveLedger`** — lançamentos append-only de crédito/débito nas reservas (`filament` / `maintenance`), cada um com valor, data, e referência à venda ou retirada que o gerou. Saldo é sempre uma soma agregada, nunca um campo mutável — evita dessincronia.
 - **`discoveredModels`** — resultado da varredura de oportunidades (seção 6): fonte, link, sinal de demanda, score de encaixe comercial com seus componentes.
 - **`fiscalConfig`** — tabela MEI (valor do DAS vigente, limite anual) e tabela Simples (Anexo e faixas de alíquota efetiva) do ano corrente, com campo `atualizadoEm` visível na UI e todos os valores editáveis manualmente (evita que a tabela fique presa a um ano fixo no código).
+- **`energyConfig`** — configuração singleton de custo de energia, editável na tela de Configurações do site: `tariffPerKwhBRL` (tarifa da distribuidora local do usuário — varia por estado/concessionária, sem valor nacional único), `currentFlag` (bandeira tarifária vigente: verde/amarela/vermelha patamar 1/vermelha patamar 2), `flagSurchargePer100KwhBRL` (acréscimo em R$ por 100kWh de cada bandeira, pré-populado com referência ANEEL e editável, pois a ANEEL reajusta os valores periodicamente), `printerAveragePowerW` (consumo médio estimado da A1+AMS durante impressão, editável — calibrável com um medidor de consumo/tomada inteligente para maior precisão).
 
 ## 4. Motor de custo e preço
 
@@ -55,11 +56,12 @@ Testes: Jest em `core` (unitário, sem mocks — é tudo função pura), Jest + 
 ### 4.2 Fórmula de preço (resolvida de trás para frente)
 
 ```
-preço = (custo_filamento_reposição + desgaste_manutenção + depreciação
+preço = (custo_filamento_reposição + custo_energia + desgaste_manutenção + depreciação
          + mão_de_obra + embalagem + sobrecusto_falha + lucro_desejado + custo_fiscal_fixo)
         ÷ (1 − taxa_canal% − taxa_pagamento% − imposto_percentual%)
 ```
 
+- **Custo de energia**: ver 4.5 — entra como custo, mas (assim como depreciação e mão de obra) não gera reserva própria, só as duas que o usuário pediu (filamento e manutenção).
 - **Desgaste/manutenção**: soma de `custo ÷ vidaÚtilHoras` de cada item em `maintenanceItems` → R$/hora, multiplicado pelo tempo de impressão do job. É esse valor que é creditado na reserva de manutenção.
 - **Depreciação**: `preçoCompra ÷ vidaÚtilHoras` de cada `printerAsset`, mesma lógica, somado ao custo mas não gerando reserva separada (fica dentro da margem/lucro).
 - **Sobrecusto de falha**: percentual aplicado sobre o custo, calculado a partir da taxa de falha real do modelo em `printJobs` (fallback: valor manual configurável enquanto não há histórico).
@@ -71,7 +73,16 @@ preço = (custo_filamento_reposição + desgaste_manutenção + depreciação
 
 Toda venda registrada mostra **margem sustentável** (receita − custos calculados com preço de reposição) e **margem de caixa** (receita − o que você realmente pagou pelo filamento usado). As duas aparecem lado a lado; divergência entre elas é informação útil (preço do filamento subiu ou caiu desde a compra), não um erro a esconder.
 
-### 4.4 Comparação fiscal (PF / MEI / Simples)
+### 4.4 Custo de energia e bandeira tarifária
+
+```
+tarifaEfetivaPorKwh = tariffPerKwhBRL + (flagSurchargePer100KwhBRL[currentFlag] ÷ 100)
+custo_energia = (printerAveragePowerW ÷ 1000) × tempo_impressão_horas × tarifaEfetivaPorKwh
+```
+
+A tarifa base (`tariffPerKwhBRL`) não é um valor nacional único — depende da distribuidora de cada estado/cidade, então é informada pelo próprio usuário. A bandeira tarifária (verde/amarela/vermelha 1/vermelha 2) é um acréscimo que a ANEEL define e revisa periodicamente conforme as condições de geração de energia no país; o sistema guarda os valores de referência mas o usuário pode e deve atualizá-los na tela de Configurações quando a bandeira do mês mudar — igual ele já checa na própria conta de luz.
+
+### 4.5 Comparação fiscal (PF / MEI / Simples)
 
 Toda tela de orçamento mostra as 3 colunas lado a lado para o mesmo produto:
 
@@ -136,6 +147,13 @@ Resultado é guardado em `discoveredModels` e apresentado como sugestão para in
 | Lubrificação dos trilhos | Impressora | manutenção periódica, não desgaste linear |
 
 `printerAssets` pré-populado com um item "Bambu Lab A1 + AMS Lite" com preço de compra e vida útil estimada a serem informados pelo usuário no onboarding (não há valor padrão confiável de fábrica para isso).
+
+`energyConfig` pré-populado com valores de referência, editáveis no onboarding e na tela de Configurações:
+
+- `printerAveragePowerW`: ~150W (estimativa conservadora de consumo médio da A1+AMS Lite durante impressão — varia com o modelo impresso por conta dos ciclos de aquecimento da mesa/bico; recomendação de calibrar com um medidor de consumo próprio para precisão real).
+- `currentFlag`: verde (padrão neutro — sem acréscimo).
+- `flagSurchargePer100KwhBRL`: valores de referência ANEEL vigentes na criação deste projeto — amarela ~R$2,00, vermelha patamar 1 ~R$4,50, vermelha patamar 2 ~R$7,90 — com aviso na UI de que a ANEEL reajusta esses valores e o usuário deve confirmar o valor atual na própria conta de luz.
+- `tariffPerKwhBRL`: sem valor padrão (depende da distribuidora local) — obrigatório no onboarding.
 
 ## 9. Fora de escopo (YAGNI explícito)
 
