@@ -34,10 +34,15 @@ export function toCoreFiscalConfig(doc: RawFiscalConfig): CoreFiscalConfig {
   return {
     mei: doc.mei,
     simples: {
-      brackets: doc.simples.brackets.map((b) => ({
-        revenueUpToBRL: b.revenueUpToBRL === null ? Infinity : b.revenueUpToBRL,
-        effectiveRatePercent: b.effectiveRatePercent,
-      })),
+      brackets: doc.simples.brackets
+        .map((b) => ({
+          revenueUpToBRL: b.revenueUpToBRL === null ? Infinity : b.revenueUpToBRL,
+          effectiveRatePercent: b.effectiveRatePercent,
+        }))
+        // `resolveSimplesBracket` (packages/core) depende da ordem crescente de
+        // revenueUpToBRL, com a faixa "sem limite" (Infinity) por último. Isto não
+        // é garantido pela ordem de entrada do usuário, então ordenamos aqui.
+        .sort((a, b) => a.revenueUpToBRL - b.revenueUpToBRL),
     },
   };
 }
