@@ -8,6 +8,7 @@ import { maintenanceItemsRouter } from './routes/maintenanceItems';
 import { printerAssetsRouter } from './routes/printerAssets';
 import { energyConfigRouter } from './routes/energyConfig';
 import { fiscalConfigRouter } from './routes/fiscalConfig';
+import { channelsRouter } from './routes/channels';
 
 export function createApp(): Express {
   const app = express();
@@ -25,6 +26,7 @@ export function createApp(): Express {
   app.use('/api/printer-assets', printerAssetsRouter);
   app.use('/api/energy-config', energyConfigRouter);
   app.use('/api/fiscal-config', fiscalConfigRouter);
+  app.use('/api/channels', channelsRouter);
 
   app.use(errorHandler);
   return app;
