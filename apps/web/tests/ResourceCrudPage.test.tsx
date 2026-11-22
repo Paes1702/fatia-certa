@@ -11,7 +11,11 @@ function makeHooks(items: Item[]) {
   const updateFn = vi.fn((_vars: unknown, opts?: { onSuccess?: () => void; onError?: (e: unknown) => void }) => opts?.onSuccess?.());
   const deleteFn = vi.fn();
   return {
-    useList: () => ({ data: items, isLoading: false, error: null }),
+    useList: (): { data: Item[] | undefined; isLoading: boolean; error: Error | null } => ({
+      data: items,
+      isLoading: false,
+      error: null,
+    }),
     useCreate: () => ({ mutate: createFn, isPending: false }),
     useUpdate: () => ({ mutate: updateFn, isPending: false }),
     useDelete: () => ({ mutate: deleteFn, isPending: false }),
