@@ -48,4 +48,16 @@ describe('getWeightedAvgPricePaidPerKg', () => {
     const avg = await getWeightedAvgPricePaidPerKg(new mongoose.Types.ObjectId().toString());
     expect(avg).toBe(0);
   });
+
+  it('pondera corretamente quando os rolos têm pesos diferentes (não é média ingênua)', async () => {
+    const filamentTypeId = new mongoose.Types.ObjectId();
+    await FilamentSpoolModel.create([
+      { filamentTypeId, weightBoughtG: 2000, priceBoughtBRL: 100, purchaseDate: new Date(), remainingG: 2000 },
+      { filamentTypeId, weightBoughtG: 500, priceBoughtBRL: 50, purchaseDate: new Date(), remainingG: 500 },
+    ]);
+    const avg = await getWeightedAvgPricePaidPerKg(filamentTypeId.toString());
+    // Média ponderada verdadeira: (100+50)/(2000+500)*1000 = 60.
+    // Uma média ingênua de preço por kg de cada rolo daria (50+100)/2 = 75 — errado.
+    expect(avg).toBe(60);
+  });
 });
