@@ -10,6 +10,7 @@ import { energyConfigRouter } from './routes/energyConfig';
 import { fiscalConfigRouter } from './routes/fiscalConfig';
 import { channelsRouter } from './routes/channels';
 import { printableModelsRouter } from './routes/printableModels';
+import { printJobsRouter } from './routes/printJobs';
 
 export function createApp(): Express {
   const app = express();
@@ -29,6 +30,7 @@ export function createApp(): Express {
   app.use('/api/fiscal-config', fiscalConfigRouter);
   app.use('/api/channels', channelsRouter);
   app.use('/api/printable-models', printableModelsRouter);
+  app.use('/api/print-jobs', printJobsRouter);
 
   app.use(errorHandler);
   return app;
