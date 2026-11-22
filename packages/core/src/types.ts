@@ -7,3 +7,12 @@ export interface FilamentTypeCostInfo {
   replacementPricePerKg: number;
   weightedAvgPricePaidPerKg: number;
 }
+
+export type TariffFlag = 'verde' | 'amarela' | 'vermelha1' | 'vermelha2';
+
+export interface EnergyConfig {
+  tariffPerKwhBRL: number;
+  currentFlag: TariffFlag;
+  flagSurchargePer100KwhBRL: Record<TariffFlag, number>;
+  printerAveragePowerW: number;
+}
