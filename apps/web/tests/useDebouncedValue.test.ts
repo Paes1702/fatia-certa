@@ -5,18 +5,23 @@ describe('useDebouncedValue', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it('só atualiza o valor depois do delay, com o valor mais recente', () => {
-    const { result, rerender } = renderHook(({ value }) => useDebouncedValue(value, 400), {
-      initialProps: { value: 'a' },
-    });
-    expect(result.current).toBe('a');
+  it('cancela o timer anterior — o valor intermediário nunca chega a ser renderizado', () => {
+    const seen: string[] = [];
+    const { rerender, result } = renderHook(
+      ({ value }) => {
+        const debounced = useDebouncedValue(value, 400);
+        seen.push(debounced);
+        return debounced;
+      },
+      { initialProps: { value: 'a' } }
+    );
 
     rerender({ value: 'b' });
     act(() => vi.advanceTimersByTime(200));
-    expect(result.current).toBe('a');
-
     rerender({ value: 'c' });
     act(() => vi.advanceTimersByTime(400));
+
+    expect(seen).not.toContain('b');
     expect(result.current).toBe('c');
   });
 });
