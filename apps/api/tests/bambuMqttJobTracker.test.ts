@@ -84,4 +84,60 @@ describe('jobTracker', () => {
     const draft = await tracker.handleReport(report({ gcodeState: 'FINISH' }));
     expect(draft).toBeNull();
   });
+
+  it('preserva o job aberto ao transitar de PAUSE para RUNNING (não reinicia)', async () => {
+    const tracker = createJobTracker({
+      getAmsTraySlots: async () => [{ slotIndex: 0, filamentTypeId: 'tipo-1' }],
+      getReferenceSpool: async () => ({ weightBoughtG: 1000 }),
+    });
+
+    // Inicia impressão em 10:00 com remain=80
+    await tracker.handleReport(
+      report({ gcodeState: 'RUNNING', fileName: 'peca.gcode', trays: [{ slotIndex: 0, remain: 80 }] }),
+      new Date('2026-11-23T10:00:00Z')
+    );
+
+    // Pausa em 10:05 (remain permanece em 80, nenhum filamento consumido durante pausa)
+    await tracker.handleReport(
+      report({ gcodeState: 'PAUSE', trays: [{ slotIndex: 0, remain: 80 }] }),
+      new Date('2026-11-23T10:05:00Z')
+    );
+
+    // Retoma em 10:10 (remain ainda 80)
+    await tracker.handleReport(
+      report({ gcodeState: 'RUNNING', trays: [{ slotIndex: 0, remain: 80 }] }),
+      new Date('2026-11-23T10:10:00Z')
+    );
+
+    // Termina em 11:30 com remain=65
+    const draft = await tracker.handleReport(
+      report({ gcodeState: 'FINISH', trays: [{ slotIndex: 0, remain: 65 }] }),
+      new Date('2026-11-23T11:30:00Z')
+    );
+
+    // Deve medir do início original (10:00), não da retomada (10:10): 90 minutos
+    expect(draft?.actualPrintTimeMinutes).toBe(90);
+    // Deve contar o filamento consumido desde o início original: 80 - 65 = 15% = 150g
+    expect(draft?.inferredFilamentUsages).toEqual([{ filamentTypeId: 'tipo-1', grams: 150 }]);
+    expect(draft?.inferenceUncertain).toBe(false);
+  });
+
+  it('marca inferenceUncertain e omite o slot quando weightBoughtG é inválido (zero ou negativo)', async () => {
+    const tracker = createJobTracker({
+      getAmsTraySlots: async () => [{ slotIndex: 0, filamentTypeId: 'tipo-1' }],
+      getReferenceSpool: async () => ({ weightBoughtG: 0 }), // weightBoughtG inválido (zero)
+    });
+
+    await tracker.handleReport(
+      report({ gcodeState: 'RUNNING', trays: [{ slotIndex: 0, remain: 80 }] }),
+      new Date('2026-11-23T10:00:00Z')
+    );
+    const draft = await tracker.handleReport(
+      report({ gcodeState: 'FINISH', trays: [{ slotIndex: 0, remain: 65 }] }),
+      new Date('2026-11-23T10:30:00Z')
+    );
+
+    expect(draft?.inferenceUncertain).toBe(true);
+    expect(draft?.inferredFilamentUsages).toEqual([]);
+  });
 });

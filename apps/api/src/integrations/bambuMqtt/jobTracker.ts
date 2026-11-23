@@ -43,7 +43,10 @@ export function createJobTracker(deps: JobTrackerDeps) {
       const previousState = lastState;
       lastState = report.gcodeState;
 
-      if (report.gcodeState === 'RUNNING' && previousState !== 'RUNNING') {
+      // Only start a new job from terminal states (IDLE, FINISH, FAILED) or no prior state.
+      // Do NOT reset on resume from PAUSE — PAUSE should preserve the already-open job.
+      const isTerminalState = previousState === null || previousState === 'IDLE' || previousState === 'FINISH' || previousState === 'FAILED';
+      if (report.gcodeState === 'RUNNING' && isTerminalState) {
         const trayRemainStart: Record<number, number> = {};
         for (const tray of report.trays) trayRemainStart[tray.slotIndex] = tray.remain;
         openJob = { startedAt: now.getTime(), fileName: report.fileName, trayRemainStart };
@@ -71,7 +74,7 @@ export function createJobTracker(deps: JobTrackerDeps) {
           }
 
           const referenceSpool = await deps.getReferenceSpool(filamentTypeId);
-          if (!referenceSpool) {
+          if (!referenceSpool || !Number.isFinite(referenceSpool.weightBoughtG) || referenceSpool.weightBoughtG <= 0) {
             inferenceUncertain = true;
             continue;
           }
