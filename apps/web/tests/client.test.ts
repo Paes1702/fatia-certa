@@ -50,4 +50,17 @@ describe('apiFetch', () => {
     const result = await apiFetch('/test');
     expect(result).toBeUndefined();
   });
+
+  it('não força Content-Type application/json quando o body é FormData', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const formData = new FormData();
+    formData.append('file', new Blob(['conteudo']), 'peca.3mf');
+    await apiFetch('/print-jobs/import', { method: 'POST', body: formData });
+
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init.headers).toBeUndefined();
+    expect(init.body).toBe(formData);
+  });
 });
