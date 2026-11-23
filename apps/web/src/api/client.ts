@@ -5,6 +5,11 @@ export class ApiError extends Error {
   }
 }
 
+interface ZodIssueLike {
+  path: (string | number)[];
+  message: string;
+}
+
 const BASE_URL = '/api';
 
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
@@ -17,7 +22,13 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     let message = `Erro ${res.status}`;
     try {
       const body = await res.json();
-      message = body.message ?? body.error ?? message;
+      if (Array.isArray(body.issues) && body.issues.length > 0) {
+        message = (body.issues as ZodIssueLike[])
+          .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+          .join('; ');
+      } else {
+        message = body.message ?? body.error ?? message;
+      }
     } catch {
       // resposta sem corpo JSON (ex.: 404 de rota inexistente)
     }
