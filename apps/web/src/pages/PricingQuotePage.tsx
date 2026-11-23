@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { usePrintableModels } from '../api/printableModels';
 import { useChannels } from '../api/channels';
 import { usePricingQuote, PricingQuoteInput } from '../api/pricing';
@@ -26,10 +26,13 @@ export default function PricingQuotePage() {
   const [packagingCostBRL, setPackagingCostBRL] = useState(2);
   const [estimatedSalesPerMonth, setEstimatedSalesPerMonth] = useState(15);
 
-  const rawInput: PricingQuoteInput | null =
-    modelId && channelId
-      ? { modelId, channelId, desiredProfitBRL, laborCostPerHourBRL, packagingCostBRL, estimatedSalesPerMonth }
-      : null;
+  const rawInput: PricingQuoteInput | null = useMemo(
+    () =>
+      modelId && channelId
+        ? { modelId, channelId, desiredProfitBRL, laborCostPerHourBRL, packagingCostBRL, estimatedSalesPerMonth }
+        : null,
+    [modelId, channelId, desiredProfitBRL, laborCostPerHourBRL, packagingCostBRL, estimatedSalesPerMonth]
+  );
   const debouncedInput = useDebouncedValue(rawInput, 400);
 
   const { data, isLoading, error } = usePricingQuote(debouncedInput);
