@@ -1,11 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from './client';
 
+export interface AmsTraySlot {
+  slotIndex: number;
+  filamentTypeId: string | null;
+}
+
 export interface PrinterAsset {
   _id: string;
   name: string;
   purchasePriceBRL: number;
   lifespanHours: number;
+  ipAddress?: string;
+  accessCode?: string;
+  serialNumber?: string;
+  mqttEnabled?: boolean;
+  amsTraySlots?: AmsTraySlot[];
 }
 
 export function usePrinterAssets() {

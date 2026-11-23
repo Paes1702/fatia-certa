@@ -2,7 +2,9 @@ import {
   FormFieldConfig,
   RelationSelectFieldConfig,
   UsageListFieldConfig,
+  AmsSlotListFieldConfig,
   FilamentUsageRow,
+  AmsTraySlotRow,
 } from './ResourceCrudPage/types';
 
 interface FormFieldProps<T> {
@@ -16,14 +18,17 @@ function RelationSelectField<T>({
   field,
   value,
   onChange,
+  inputId,
 }: {
   field: RelationSelectFieldConfig<T>;
   value: unknown;
   onChange: (value: unknown) => void;
+  inputId: string;
 }) {
   const { data } = field.useOptions();
   return (
     <select
+      id={inputId}
       value={String(value ?? '')}
       onChange={(e) => onChange(e.target.value)}
       className="w-full rounded border border-gray-300 p-2"
@@ -97,6 +102,45 @@ function UsageListField<T>({
   );
 }
 
+function AmsSlotListField<T>({
+  field,
+  value,
+  onChange,
+}: {
+  field: AmsSlotListFieldConfig<T>;
+  value: unknown;
+  onChange: (value: unknown) => void;
+}) {
+  const { data: options } = field.useFilamentTypeOptions();
+  const slots = (value as AmsTraySlotRow[] | undefined) ?? [0, 1, 2, 3].map((slotIndex) => ({ slotIndex, filamentTypeId: null }));
+
+  function updateSlot(slotIndex: number, filamentTypeId: string) {
+    onChange(slots.map((s) => (s.slotIndex === slotIndex ? { ...s, filamentTypeId: filamentTypeId || null } : s)));
+  }
+
+  return (
+    <div>
+      {slots.map((slot) => (
+        <div key={slot.slotIndex} className="flex items-center gap-2 mb-2">
+          <span className="w-16 text-sm">Slot {slot.slotIndex}</span>
+          <select
+            value={slot.filamentTypeId ?? ''}
+            onChange={(e) => updateSlot(slot.slotIndex, e.target.value)}
+            className="flex-1 rounded border border-gray-300 p-2"
+          >
+            <option value="">Vazio</option>
+            {(options ?? []).map((opt) => (
+              <option key={opt._id} value={opt._id}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function FormField<T>({ field, value, error, onChange }: FormFieldProps<T>) {
   const inputId = `field-${String(field.key)}`;
 
@@ -113,9 +157,11 @@ export function FormField<T>({ field, value, error, onChange }: FormFieldProps<T
           onChange={(e) => onChange(e.target.checked)}
         />
       ) : field.type === 'relation-select' ? (
-        <RelationSelectField field={field} value={value} onChange={onChange} />
+        <RelationSelectField field={field} value={value} onChange={onChange} inputId={inputId} />
       ) : field.type === 'usage-list' ? (
         <UsageListField field={field} value={value} onChange={onChange} />
+      ) : field.type === 'ams-slot-list' ? (
+        <AmsSlotListField field={field} value={value} onChange={onChange} />
       ) : field.type === 'select' ? (
         <select
           id={inputId}

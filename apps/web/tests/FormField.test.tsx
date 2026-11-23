@@ -37,4 +37,38 @@ describe('FormField', () => {
     );
     expect(screen.getByRole('option', { name: 'Opção A' })).toBeInTheDocument();
   });
+
+  it('associa o <select> de relation-select ao label (getByLabelText funciona)', () => {
+    render(
+      <FormField
+        field={{
+          key: 'filamentTypeId',
+          label: 'Tipo de Filamento',
+          type: 'relation-select',
+          useOptions: () => ({ data: [{ _id: 't1', label: 'PLA Preto' }] }),
+        }}
+        value=""
+        onChange={() => {}}
+      />
+    );
+    expect(screen.getByLabelText('Tipo de Filamento')).toBeInTheDocument();
+  });
+
+  it('renderiza 4 selects fixos para o campo ams-slot-list', () => {
+    render(
+      <FormField
+        field={{
+          key: 'amsTraySlots',
+          label: 'Filamento em cada slot do AMS',
+          type: 'ams-slot-list',
+          useFilamentTypeOptions: () => ({ data: [{ _id: 't1', label: 'PLA Preto' }] }),
+        }}
+        value={undefined}
+        onChange={() => {}}
+      />
+    );
+    expect(screen.getAllByRole('combobox')).toHaveLength(4);
+    expect(screen.getByText('Slot 0')).toBeInTheDocument();
+    expect(screen.getByText('Slot 3')).toBeInTheDocument();
+  });
 });
