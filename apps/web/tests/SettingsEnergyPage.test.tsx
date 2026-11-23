@@ -31,4 +31,23 @@ describe('SettingsEnergyPage', () => {
     fireEvent.click(screen.getByText('Salvar'));
     await waitFor(() => expect(putBody).toHaveBeenCalledWith(expect.objectContaining({ tariffPerKwhBRL: 0.95 })));
   });
+
+  it('mostra o aviso de tarifa não confirmada quando o valor é o default de fábrica (0.85)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          _id: 'singleton',
+          tariffPerKwhBRL: 0.85,
+          currentFlag: 'verde',
+          flagSurchargePer100KwhBRL: { verde: 0, amarela: 2, vermelha1: 4.5, vermelha2: 7.9 },
+          printerAveragePowerW: 150,
+        }),
+      })
+    );
+    renderWithClient(<SettingsEnergyPage />);
+    await waitFor(() => expect(screen.getByText(/confirme o valor da sua conta de luz/i)).toBeInTheDocument());
+  });
 });

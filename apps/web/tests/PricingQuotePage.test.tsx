@@ -20,6 +20,19 @@ function stubFetch() {
         ],
       });
     }
+    if (url.includes('/energy-config')) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          _id: 'singleton',
+          tariffPerKwhBRL: 0.85,
+          currentFlag: 'verde',
+          flagSurchargePer100KwhBRL: { verde: 0, amarela: 2, vermelha1: 4.5, vermelha2: 7.9 },
+          printerAveragePowerW: 150,
+        }),
+      });
+    }
     if (url.includes('/pricing/quote') && init?.method === 'POST') {
       return Promise.resolve({
         ok: true,
@@ -269,5 +282,23 @@ describe('PricingQuotePage', () => {
         expect.objectContaining({ modelId: 'm1', channelId: 'c1', fiscalRegime: 'simples', quantity: 1 })
       )
     );
+  });
+
+  it('mostra o banner de tarifa não confirmada quando a energyConfig está no default', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.includes('/energy-config')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({ _id: 'singleton', tariffPerKwhBRL: 0.85, currentFlag: 'verde', flagSurchargePer100KwhBRL: { verde: 0, amarela: 2, vermelha1: 4.5, vermelha2: 7.9 }, printerAveragePowerW: 150 }),
+          });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+      })
+    );
+    renderWithClient(<PricingQuotePage />);
+    await waitFor(() => expect(screen.getByText(/confirme a tarifa de energia/i)).toBeInTheDocument());
   });
 });

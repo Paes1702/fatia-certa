@@ -26,6 +26,11 @@ export default function SettingsEnergyPage() {
   return (
     <div>
       <h3 className="font-semibold mb-3">Energia</h3>
+      {form.tariffPerKwhBRL === 0.85 && (
+        <p className="mb-3 rounded bg-yellow-100 p-2 text-sm text-yellow-800">
+          Esta é uma tarifa de referência — confirme o valor da sua conta de luz.
+        </p>
+      )}
       <div className="max-w-md space-y-3">
         <div>
           <label htmlFor="tariff-input" className="block text-sm font-medium mb-1">

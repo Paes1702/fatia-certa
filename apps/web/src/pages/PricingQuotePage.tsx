@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { usePrintableModels } from '../api/printableModels';
 import { useChannels } from '../api/channels';
+import { useEnergyConfig } from '../api/energyConfig';
 import { usePricingQuote, PricingQuoteInput } from '../api/pricing';
 import { useCreateSale } from '../api/sales';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
@@ -53,6 +54,7 @@ function FiscalColumn({
 export default function PricingQuotePage() {
   const { data: models } = usePrintableModels();
   const { data: channels } = useChannels();
+  const { data: energyConfig } = useEnergyConfig();
 
   const [modelId, setModelId] = useState('');
   const [channelId, setChannelId] = useState('');
@@ -89,6 +91,11 @@ export default function PricingQuotePage() {
   return (
     <div className="p-4">
       <h2 className="text-lg font-semibold mb-4">Cotação de Preço</h2>
+      {energyConfig?.tariffPerKwhBRL === 0.85 && (
+        <p className="mb-4 rounded bg-yellow-100 p-2 text-sm text-yellow-800">
+          Confirme a tarifa de energia da sua distribuidora nas Configurações antes de confiar nesta cotação.
+        </p>
+      )}
 
       <div className="grid grid-cols-2 gap-4 mb-6 max-w-xl">
         <div>
