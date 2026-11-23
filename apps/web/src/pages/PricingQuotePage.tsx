@@ -3,6 +3,8 @@ import { usePrintableModels } from '../api/printableModels';
 import { useChannels } from '../api/channels';
 import { usePricingQuote, PricingQuoteInput } from '../api/pricing';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { Tooltip } from '../components/Tooltip';
+import { tooltipTexts, fiscalDisclaimer } from '../constants/tooltipTexts';
 
 const costLabels: Record<string, string> = {
   filamentCostReplacementBRL: 'Custo de filamento (reposição)',
@@ -14,6 +16,33 @@ const costLabels: Record<string, string> = {
   failureSurchargeBRL: 'Sobrecusto por falha',
   totalCostReplacementBRL: 'Total (reposição)',
 };
+
+function FiscalColumn({
+  title,
+  priceBRL,
+  netReceivedBRL,
+  tooltipTerms,
+}: {
+  title: string;
+  priceBRL: number;
+  netReceivedBRL: number;
+  tooltipTerms: { label: string; text: string; value?: string }[];
+}) {
+  return (
+    <div className="border rounded p-3">
+      <h4 className="font-semibold mb-2">{title}</h4>
+      <p className="text-xl font-bold">R$ {priceBRL.toFixed(2)}</p>
+      <p className="text-sm text-gray-600 mb-2">Você recebe: R$ {netReceivedBRL.toFixed(2)}</p>
+      {tooltipTerms.map((term) => (
+        <p key={term.label} className="text-xs text-gray-500">
+          {term.label}
+          {term.value ? `: ${term.value}` : ''}
+          <Tooltip text={term.text} />
+        </p>
+      ))}
+    </div>
+  );
+}
 
 export default function PricingQuotePage() {
   const { data: models } = usePrintableModels();
@@ -149,6 +178,47 @@ export default function PricingQuotePage() {
           </table>
         </div>
       )}
+
+      {data && (
+        <div className="grid grid-cols-3 gap-4 max-w-3xl mb-4">
+          <FiscalColumn
+            title="Pessoa Física"
+            priceBRL={data.fiscalCompare.pf.priceBRL}
+            netReceivedBRL={data.fiscalCompare.pf.netReceivedBRL}
+            tooltipTerms={[{ label: 'Nota Fiscal', text: tooltipTexts.nf }]}
+          />
+          <FiscalColumn
+            title="MEI"
+            priceBRL={data.fiscalCompare.mei.priceBRL}
+            netReceivedBRL={data.fiscalCompare.mei.netReceivedBRL}
+            tooltipTerms={[
+              {
+                label: 'DAS por venda',
+                value: `R$ ${data.fiscalCompare.mei.dasAllocatedPerSaleBRL.toFixed(2)}`,
+                text: tooltipTexts.das,
+              },
+              {
+                label: 'Limite anual',
+                value: data.fiscalCompare.mei.overAnnualLimit ? 'EXCEDIDO' : 'dentro do limite',
+                text: tooltipTexts.limiteMei,
+              },
+            ]}
+          />
+          <FiscalColumn
+            title="Simples Nacional"
+            priceBRL={data.fiscalCompare.simples.priceBRL}
+            netReceivedBRL={data.fiscalCompare.simples.netReceivedBRL}
+            tooltipTerms={[
+              {
+                label: 'Alíquota efetiva',
+                value: `${(data.fiscalCompare.simples.effectiveRatePercent * 100).toFixed(1)}%`,
+                text: tooltipTexts.aliquota,
+              },
+            ]}
+          />
+        </div>
+      )}
+      {data && <p className="text-xs text-gray-500 italic">{fiscalDisclaimer}</p>}
     </div>
   );
 }

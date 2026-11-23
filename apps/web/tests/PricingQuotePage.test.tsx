@@ -87,4 +87,23 @@ describe('PricingQuotePage', () => {
 
     await waitFor(() => expect(fetchMock.mock.calls.length).toBe(callsAfterSettling));
   });
+
+  it('mostra as três colunas fiscais e o disclaimer', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    stubFetch();
+    renderWithClient(<PricingQuotePage />);
+
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Vaso' })).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('Modelo'), { target: { value: 'm1' } });
+    fireEvent.change(screen.getByLabelText('Canal'), { target: { value: 'c1' } });
+
+    vi.advanceTimersByTime(400);
+    vi.useRealTimers();
+
+    await waitFor(() => expect(screen.getByText('R$ 38.09')).toBeInTheDocument());
+    expect(screen.getByText('Pessoa Física')).toBeInTheDocument();
+    expect(screen.getByText('MEI')).toBeInTheDocument();
+    expect(screen.getByText('Simples Nacional')).toBeInTheDocument();
+    expect(screen.getByText('Estimativa educativa — não substitui orientação de um contador.')).toBeInTheDocument();
+  });
 });
