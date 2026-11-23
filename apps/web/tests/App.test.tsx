@@ -55,4 +55,10 @@ describe('App', () => {
     await waitFor(() => expect(screen.getByText('Energia')).toBeInTheDocument());
     await waitFor(() => expect(screen.getByLabelText('Tarifa (R$/kWh)')).toBeInTheDocument());
   });
+
+  it('navega para Reservas e mostra o saldo', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ filamentBalanceBRL: 0, maintenanceBalanceBRL: 0 }) }));
+    renderApp('/reservas');
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Reservas' })).toBeInTheDocument());
+  });
 });

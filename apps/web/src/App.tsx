@@ -6,6 +6,7 @@ import ChannelsPage from './pages/ChannelsPage';
 import PrintableModelsPage from './pages/PrintableModelsPage';
 import PricingQuotePage from './pages/PricingQuotePage';
 import SettingsPage from './pages/SettingsPage';
+import ReservesPage from './pages/ReservesPage';
 
 export default function App() {
   return (
@@ -19,6 +20,7 @@ export default function App() {
           <Route path="/canais" element={<ChannelsPage />} />
           <Route path="/modelos" element={<PrintableModelsPage />} />
           <Route path="/configuracoes" element={<SettingsPage />} />
+          <Route path="/reservas" element={<ReservesPage />} />
         </Routes>
       </main>
     </div>
