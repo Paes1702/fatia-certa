@@ -127,7 +127,7 @@ Tabela somente leitura: modelo, data, sucesso/falha, tempo, gramas por cor, orig
 
 ### 5.4 Registro manual
 
-Botão "Registrar manualmente" abre o formulário já existente desde a Fase 1, criando direto com `status: 'confirmed'` — nenhuma mudança nesse fluxo.
+A Fase 1 expôs `POST /api/print-jobs` para registro manual, mas a Fase 2 nunca construiu uma tela pra ele — não existe hoje nenhum formulário de `printJobs` no `apps/web`. Botão "Registrar manualmente" abre um modal novo (modelo via `relation-select`, tempo real, consumo via `usage-list`, sucesso/falha) que chama esse endpoint existente direto, criando com `status: 'confirmed'` — sem passar pela fila de confirmação.
 
 ### 5.5 Configuração da impressora
 
