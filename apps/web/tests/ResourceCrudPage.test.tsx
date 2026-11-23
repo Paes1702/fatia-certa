@@ -6,6 +6,31 @@ interface Item {
   name: string;
 }
 
+interface BoolItem {
+  _id: string;
+  name: string;
+  requiresInvoice: boolean;
+}
+
+function makeBoolHooks(items: BoolItem[]) {
+  const createFn = vi.fn((_data: unknown, opts?: { onSuccess?: () => void; onError?: (e: unknown) => void }) => opts?.onSuccess?.());
+  const updateFn = vi.fn((_vars: unknown, opts?: { onSuccess?: () => void; onError?: (e: unknown) => void }) => opts?.onSuccess?.());
+  const deleteFn = vi.fn();
+  return {
+    useList: (): { data: BoolItem[] | undefined; isLoading: boolean; error: Error | null } => ({
+      data: items,
+      isLoading: false,
+      error: null,
+    }),
+    useCreate: () => ({ mutate: createFn, isPending: false }),
+    useUpdate: () => ({ mutate: updateFn, isPending: false }),
+    useDelete: () => ({ mutate: deleteFn, isPending: false }),
+    createFn,
+    updateFn,
+    deleteFn,
+  };
+}
+
 function makeHooks(items: Item[]) {
   const createFn = vi.fn((_data: unknown, opts?: { onSuccess?: () => void; onError?: (e: unknown) => void }) => opts?.onSuccess?.());
   const updateFn = vi.fn((_vars: unknown, opts?: { onSuccess?: () => void; onError?: (e: unknown) => void }) => opts?.onSuccess?.());
@@ -108,5 +133,33 @@ describe('ResourceCrudPage', () => {
     hooks.useList = () => ({ data: undefined, isLoading: false, error: new Error('falhou') });
     renderPage(hooks);
     expect(screen.getByText('Erro ao carregar Itens.')).toBeInTheDocument();
+  });
+
+  it('inclui campos booleanos como false no payload de criação sem tocar no checkbox', async () => {
+    const hooks = makeBoolHooks([]);
+    render(
+      <ResourceCrudPage<BoolItem>
+        resourceName="Canais"
+        useList={hooks.useList}
+        useCreate={hooks.useCreate}
+        useUpdate={hooks.useUpdate}
+        useDelete={hooks.useDelete}
+        columns={[{ key: 'name', label: 'Nome' }]}
+        formFields={[
+          { key: 'name', label: 'Nome', type: 'text' },
+          { key: 'requiresInvoice', label: 'Exige nota fiscal', type: 'boolean' },
+        ]}
+      />
+    );
+    fireEvent.click(screen.getByText('Novo'));
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Shopee' } });
+    // Não tocamos no checkbox "Exige nota fiscal" — deve ir como false explícito.
+    fireEvent.click(screen.getByText('Salvar'));
+    await waitFor(() =>
+      expect(hooks.createFn).toHaveBeenCalledWith(
+        { name: 'Shopee', requiresInvoice: false },
+        expect.anything()
+      )
+    );
   });
 });

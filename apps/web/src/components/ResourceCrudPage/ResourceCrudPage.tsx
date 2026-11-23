@@ -2,6 +2,16 @@ import { useState } from 'react';
 import { FormField } from '../FormField';
 import { ColumnConfig, FormFieldConfig } from './types';
 
+function buildDefaultFormValues(fields: FormFieldConfig<unknown>[]): Record<string, unknown> {
+  const defaults: Record<string, unknown> = {};
+  for (const field of fields) {
+    if (field.type === 'boolean') {
+      defaults[String(field.key)] = false;
+    }
+  }
+  return defaults;
+}
+
 interface MutationResult<TInput> {
   mutate: (data: TInput, opts?: { onSuccess?: () => void; onError?: (e: unknown) => void }) => void;
   isPending: boolean;
@@ -38,7 +48,7 @@ export function ResourceCrudPage<T extends { _id: string }>({
 
   function openCreateModal() {
     setEditingId(null);
-    setFormValues({});
+    setFormValues(buildDefaultFormValues(formFields as FormFieldConfig<unknown>[]));
     setFormError(null);
     setModalOpen(true);
   }
@@ -77,37 +87,39 @@ export function ResourceCrudPage<T extends { _id: string }>({
           Novo
         </button>
       </div>
-      <table className="w-full text-sm border-collapse">
-        <thead>
-          <tr className="text-left border-b">
-            {columns.map((col) => (
-              <th key={String(col.key)} className="p-2">
-                {col.label}
-              </th>
-            ))}
-            <th className="p-2">Ações</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(data ?? []).map((item) => (
-            <tr key={item._id} className="border-b">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm border-collapse">
+          <thead>
+            <tr className="text-left border-b">
               {columns.map((col) => (
-                <td key={String(col.key)} className="p-2">
-                  {col.format ? col.format(item[col.key]) : String(item[col.key] ?? '')}
-                </td>
+                <th key={String(col.key)} className="p-2">
+                  {col.label}
+                </th>
               ))}
-              <td className="p-2">
-                <button onClick={() => openEditModal(item)} className="text-blue-600 mr-2">
-                  Editar
-                </button>
-                <button onClick={() => handleDelete(item._id)} className="text-red-600">
-                  Excluir
-                </button>
-              </td>
+              <th className="p-2">Ações</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {(data ?? []).map((item) => (
+              <tr key={item._id} className="border-b">
+                {columns.map((col) => (
+                  <td key={String(col.key)} className="p-2">
+                    {col.format ? col.format(item[col.key]) : String(item[col.key] ?? '')}
+                  </td>
+                ))}
+                <td className="p-2">
+                  <button onClick={() => openEditModal(item)} className="text-blue-600 mr-2">
+                    Editar
+                  </button>
+                  <button onClick={() => handleDelete(item._id)} className="text-red-600">
+                    Excluir
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {modalOpen && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center">
