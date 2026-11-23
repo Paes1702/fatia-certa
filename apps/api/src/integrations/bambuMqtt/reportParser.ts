@@ -37,8 +37,10 @@ export function parseReport(raw: unknown): ParsedReport | null {
   const amsUnits = Array.isArray(ams?.ams) ? (ams!.ams as Record<string, unknown>[]) : [];
   let slotIndex = 0;
   for (const unit of amsUnits) {
+    if (typeof unit !== 'object' || unit === null) continue;
     const unitTrays = Array.isArray(unit.tray) ? (unit.tray as Record<string, unknown>[]) : [];
     for (const tray of unitTrays) {
+      if (typeof tray !== 'object' || tray === null) continue;
       const remain = typeof tray.remain === 'number' ? tray.remain : -1;
       trays.push({ slotIndex, remain });
       slotIndex += 1;

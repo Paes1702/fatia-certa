@@ -58,4 +58,28 @@ describe('parseReport', () => {
     const result = parseReport({ print: { gcode_state: 'PAUSE' } });
     expect(result).toEqual({ gcodeState: 'PAUSE', percent: null, remainingMinutes: null, fileName: null, trays: [] });
   });
+
+  it('ignora entradas null em ams.ams[] sem lancar erro', () => {
+    const raw = {
+      print: {
+        gcode_state: 'RUNNING',
+        ams: { ams: [null, { tray: [{ remain: 10 }] }] },
+      },
+    };
+    const result = parseReport(raw);
+    expect(result).not.toBeNull();
+    expect(result?.trays).toEqual([{ slotIndex: 0, remain: 10 }]);
+  });
+
+  it('ignora entradas null em tray[] sem lancar erro', () => {
+    const raw = {
+      print: {
+        gcode_state: 'RUNNING',
+        ams: { ams: [{ tray: [null, { remain: 20 }] }] },
+      },
+    };
+    const result = parseReport(raw);
+    expect(result).not.toBeNull();
+    expect(result?.trays).toEqual([{ slotIndex: 0, remain: 20 }]);
+  });
 });
