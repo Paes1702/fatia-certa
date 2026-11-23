@@ -54,3 +54,10 @@ curl localhost:4000/api/reserves/balance
 ```
 
 Demais recursos (`maintenance-items`, `energy-config`, `fiscal-config`, `print-jobs`) seguem o mesmo padrão REST e têm valores padrão pré-carregados na primeira leitura (`GET`).
+
+## Fase 3 — parser .3mf/.gcode e integração MQTT (Bambu Lab A1)
+
+- **Rota web `/impressoes`**: tela de confirmação de impressões (`apps/web/src/pages/PrintJobsPage.tsx`). Mostra o status ao vivo da impressora (quando MQTT está habilitado), a fila de impressões pendentes de confirmação (vindas de upload ou do MQTT) e o histórico de impressões já confirmadas.
+- **`POST /api/print-jobs/import`**: recebe um arquivo `.3mf` ou `.gcode` (multipart, campo `file`), extrai tempo de impressão e consumo de filamento por cor, tenta casar automaticamente cada uso com um `FilamentType` cadastrado e cria um `PrintJob` com `status: 'pending_review'` para confirmação manual na tela `/impressoes`.
+- **Campos MQTT em `PrinterAsset`**: `ipAddress`, `accessCode`, `serialNumber`, `mqttEnabled` e `amsTraySlots` (mapeamento de cada slot do AMS para um `FilamentType`). Quando `mqttEnabled` está ativo e os três campos de conectividade estão preenchidos, a API se conecta ao broker MQTT local da impressora (porta 8883, usuário `bblp`) para acompanhar o progresso da impressão em tempo real e inferir o consumo de filamento ao final de cada trabalho.
+- **Importante**: alterações nos campos de MQTT de um `PrinterAsset` (IP, código de acesso, número de série, habilitar/desabilitar) só têm efeito depois de **reiniciar a API** — não há reconexão automática do cliente MQTT em tempo real nesta fase. O formulário de Ativos de Impressora (aba dentro de "Manutenção") lembra disso no rótulo do campo "Ativar integração MQTT".
