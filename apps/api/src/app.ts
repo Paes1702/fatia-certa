@@ -14,6 +14,7 @@ import { printJobsRouter } from './routes/printJobs';
 import { pricingRouter } from './routes/pricing';
 import { salesRouter } from './routes/sales';
 import { reservesRouter } from './routes/reserves';
+import { printerStatusRouter } from './routes/printerStatus';
 
 export function createApp(): Express {
   const app = express();
@@ -37,6 +38,7 @@ export function createApp(): Express {
   app.use('/api/pricing', pricingRouter);
   app.use('/api/sales', salesRouter);
   app.use('/api/reserves', reservesRouter);
+  app.use('/api/printer/status', printerStatusRouter);
 
   app.use(errorHandler);
   return app;
