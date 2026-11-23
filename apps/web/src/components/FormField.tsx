@@ -12,6 +12,11 @@ interface FormFieldProps<T> {
   value: unknown;
   error?: string;
   onChange: (value: unknown) => void;
+  // Optional per-instance scope for the generated DOM id. Without this, two FormFields
+  // for the same `field.key` rendered at once (e.g. one PendingJobCard per pending job)
+  // produce duplicate ids/labels, so a label click or getByLabelText in a test targets
+  // the FIRST card's input regardless of which card the label belongs to.
+  idPrefix?: string;
 }
 
 function RelationSelectField<T>({
@@ -141,8 +146,8 @@ function AmsSlotListField<T>({
   );
 }
 
-export function FormField<T>({ field, value, error, onChange }: FormFieldProps<T>) {
-  const inputId = `field-${String(field.key)}`;
+export function FormField<T>({ field, value, error, onChange, idPrefix = '' }: FormFieldProps<T>) {
+  const inputId = `field-${idPrefix}${String(field.key)}`;
 
   return (
     <div className="mb-3">

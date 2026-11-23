@@ -4,6 +4,7 @@ import { RelationOption, FilamentUsageRow } from '../components/ResourceCrudPage
 import { usePrintableModels } from '../api/printableModels';
 import { useFilamentTypes } from '../api/filamentTypes';
 import { usePrinterStatus } from '../api/printerStatus';
+import { usePrinterAssets } from '../api/printerAssets';
 import {
   PrintJob,
   usePendingPrintJobs,
@@ -43,14 +44,17 @@ function StatusCard() {
 
 function PendingJobCard({ job }: { job: PrintJob }) {
   const [modelId, setModelId] = useState('');
+  // Linhas sem filamentTypeId resolvido automaticamente NÃO são descartadas — isso é o
+  // caso NORMAL para um upload (a cor do .3mf é um hex cru que raramente bate com o
+  // rótulo humano do FilamentType). Mapeamos para '' para que o usuário escolha
+  // manualmente no dropdown (UsageListField já renderiza '' como "Selecione...").
   const [usages, setUsages] = useState<FilamentUsageRow[]>(
-    job.inferredFilamentUsages
-      .filter((u): u is typeof u & { filamentTypeId: string } => Boolean(u.filamentTypeId))
-      .map((u) => ({ filamentTypeId: u.filamentTypeId, grams: u.grams }))
+    job.inferredFilamentUsages.map((u) => ({ filamentTypeId: u.filamentTypeId ?? '', grams: u.grams }))
   );
   const [printTimeMinutes, setPrintTimeMinutes] = useState(job.actualPrintTimeMinutes);
   const confirmMutation = useConfirmPrintJob();
   const discardMutation = useDiscardPrintJob();
+  const hasUnresolvedUsage = usages.some((u) => !u.filamentTypeId);
 
   function handleConfirm() {
     confirmMutation.mutate({
@@ -73,21 +77,24 @@ function PendingJobCard({ job }: { job: PrintJob }) {
         field={{ key: 'modelId', label: 'Modelo', type: 'relation-select', useOptions: useModelOptions }}
         value={modelId}
         onChange={(v) => setModelId(v as string)}
+        idPrefix={`${job._id}-`}
       />
       <FormField
         field={{ key: 'actualPrintTimeMinutes', label: 'Tempo de impressão (min)', type: 'number' }}
         value={printTimeMinutes}
         onChange={(v) => setPrintTimeMinutes(v as number)}
+        idPrefix={`${job._id}-`}
       />
       <FormField
         field={{ key: 'actualFilamentUsages', label: 'Consumo de filamento', type: 'usage-list', useFilamentTypeOptions }}
         value={usages}
         onChange={(v) => setUsages(v as FilamentUsageRow[])}
+        idPrefix={`${job._id}-`}
       />
       <div className="flex gap-2 mt-2">
         <button
           onClick={handleConfirm}
-          disabled={!modelId || confirmMutation.isPending}
+          disabled={!modelId || hasUnresolvedUsage || confirmMutation.isPending}
           className="rounded bg-blue-600 px-3 py-1.5 text-white text-sm"
         >
           Confirmar
@@ -168,17 +175,39 @@ export default function PrintJobsPage() {
   // useModelOptions/useFilamentTypeOptions) so the relation-select options are
   // already available by the time a PendingJobCard or the manual entry modal
   // mounts, instead of racing the pending-jobs fetch.
-  usePrintableModels();
-  useFilamentTypes();
+  const { data: printableModels } = usePrintableModels();
+  const { data: filamentTypes } = useFilamentTypes();
   const { data: pending } = usePendingPrintJobs();
   const { data: confirmed } = useConfirmedPrintJobs();
+  const { data: printerAssets } = usePrinterAssets();
   const importMutation = useImportPrintJob();
   const [manualModalOpen, setManualModalOpen] = useState(false);
+
+  // Spec §5.1: o StatusCard (status ao vivo da impressora via MQTT) só faz sentido para
+  // quem de fato habilitou a integração — para quem nunca configurou MQTT ele só mostra
+  // um "offline" permanentemente confuso.
+  const mqttEnabled = printerAssets?.some((p) => p.mqttEnabled) ?? false;
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (file) importMutation.mutate(file);
     e.target.value = '';
+  }
+
+  function modelName(modelId?: string): string {
+    if (!modelId) return '—';
+    return printableModels?.find((m) => m._id === modelId)?.name ?? modelId;
+  }
+
+  function filamentSummary(job: PrintJob): string {
+    if (!job.actualFilamentUsages || job.actualFilamentUsages.length === 0) return '—';
+    return job.actualFilamentUsages
+      .map((u) => {
+        const type = filamentTypes?.find((t) => t._id === u.filamentTypeId);
+        const label = type ? `${type.name} (${type.brand})` : u.filamentTypeId;
+        return `${label}: ${u.grams}g`;
+      })
+      .join(', ');
   }
 
   return (
@@ -196,7 +225,11 @@ export default function PrintJobsPage() {
         </div>
       </div>
 
-      <StatusCard />
+      {importMutation.isError && (
+        <p className="text-sm text-red-600 mb-2">{(importMutation.error as Error).message}</p>
+      )}
+
+      {mqttEnabled && <StatusCard />}
 
       <h3 className="font-semibold mb-2">Pendentes de confirmação</h3>
       {(pending ?? []).length === 0 && <p className="text-sm text-gray-500 mb-4">Nenhuma impressão pendente.</p>}
@@ -210,8 +243,10 @@ export default function PrintJobsPage() {
           <thead>
             <tr className="text-left border-b">
               <th className="p-2">Data</th>
+              <th className="p-2">Modelo</th>
               <th className="p-2">Sucesso</th>
               <th className="p-2">Tempo (min)</th>
+              <th className="p-2">Filamento</th>
               <th className="p-2">Origem</th>
             </tr>
           </thead>
@@ -219,8 +254,10 @@ export default function PrintJobsPage() {
             {(confirmed ?? []).map((job) => (
               <tr key={job._id} className="border-b">
                 <td className="p-2">{new Date(job.date).toLocaleDateString('pt-BR')}</td>
+                <td className="p-2">{modelName(job.modelId)}</td>
                 <td className="p-2">{job.success ? 'Sim' : 'Não'}</td>
                 <td className="p-2">{job.actualPrintTimeMinutes}</td>
+                <td className="p-2">{filamentSummary(job)}</td>
                 <td className="p-2">{job.source}</td>
               </tr>
             ))}
