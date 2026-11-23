@@ -7,6 +7,7 @@ import PrintableModelsPage from './pages/PrintableModelsPage';
 import PricingQuotePage from './pages/PricingQuotePage';
 import SettingsPage from './pages/SettingsPage';
 import ReservesPage from './pages/ReservesPage';
+import SalesHistoryPage from './pages/SalesHistoryPage';
 
 export default function App() {
   return (
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="/modelos" element={<PrintableModelsPage />} />
           <Route path="/configuracoes" element={<SettingsPage />} />
           <Route path="/reservas" element={<ReservesPage />} />
+          <Route path="/vendas" element={<SalesHistoryPage />} />
         </Routes>
       </main>
     </div>

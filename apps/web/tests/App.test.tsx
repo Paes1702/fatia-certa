@@ -61,4 +61,10 @@ describe('App', () => {
     renderApp('/reservas');
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Reservas' })).toBeInTheDocument());
   });
+
+  it('navega para Vendas e mostra o histórico', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => [] }));
+    renderApp('/vendas');
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Histórico de Vendas' })).toBeInTheDocument());
+  });
 });
