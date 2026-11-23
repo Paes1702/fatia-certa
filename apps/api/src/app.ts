@@ -18,6 +18,7 @@ import { printerStatusRouter } from './routes/printerStatus';
 import { sourceCredentialsRouter } from './routes/sourceCredentials';
 import { searchTermsRouter } from './routes/searchTerms';
 import { discoveredModelsRouter } from './routes/discoveredModels';
+import { mercadoLivreAuthRouter } from './routes/mercadoLivreAuth';
 
 export function createApp(): Express {
   const app = express();
@@ -45,6 +46,7 @@ export function createApp(): Express {
   app.use('/api/source-credentials', sourceCredentialsRouter);
   app.use('/api/search-terms', searchTermsRouter);
   app.use('/api/discovered-models', discoveredModelsRouter);
+  app.use('/api/auth/mercado-livre', mercadoLivreAuthRouter);
 
   app.use(errorHandler);
   return app;
