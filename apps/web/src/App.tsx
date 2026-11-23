@@ -4,6 +4,7 @@ import FilamentosPage from './pages/FilamentosPage';
 import ManutencaoPage from './pages/ManutencaoPage';
 import ChannelsPage from './pages/ChannelsPage';
 import PrintableModelsPage from './pages/PrintableModelsPage';
+import PricingQuotePage from './pages/PricingQuotePage';
 
 export default function App() {
   return (
@@ -11,7 +12,7 @@ export default function App() {
       <Sidebar />
       <main className="flex-1">
         <Routes>
-          <Route path="/" element={<p className="p-4">Tela de Cotação (em construção)</p>} />
+          <Route path="/" element={<PricingQuotePage />} />
           <Route path="/filamentos" element={<FilamentosPage />} />
           <Route path="/manutencao" element={<ManutencaoPage />} />
           <Route path="/canais" element={<ChannelsPage />} />
