@@ -35,4 +35,24 @@ describe('App', () => {
     screen.getByText('Rolos').click();
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Rolo de Filamento' })).toBeInTheDocument());
   });
+
+  it('a seção Configurações mostra a sub-aba Energia por padrão', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          _id: 'singleton',
+          tariffPerKwhBRL: 0.85,
+          currentFlag: 'verde',
+          flagSurchargePer100KwhBRL: { verde: 0, amarela: 2, vermelha1: 4.5, vermelha2: 7.9 },
+          printerAveragePowerW: 150,
+        }),
+      })
+    );
+    renderApp('/configuracoes');
+    await waitFor(() => expect(screen.getByText('Energia')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText('Tarifa (R$/kWh)')).toBeInTheDocument());
+  });
 });
