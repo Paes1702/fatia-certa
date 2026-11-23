@@ -5,6 +5,7 @@ COPY pnpm-workspace.yaml package.json ./
 COPY pnpm-lock.yaml ./
 COPY packages/core/package.json packages/core/package.json
 COPY apps/api/package.json apps/api/package.json
+COPY apps/web/package.json apps/web/package.json
 RUN pnpm install --frozen-lockfile
 COPY packages/core packages/core
 COPY apps/api apps/api
