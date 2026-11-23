@@ -32,67 +32,81 @@ export async function startBambuMqttIfConfigured(): Promise<MqttClient | null> {
   };
   const tracker = createJobTracker(deps);
 
-  function connect(): MqttClient {
-    const client = mqtt.connect(`mqtts://${ipAddress}:8883`, {
-      username: 'bblp',
-      password: accessCode,
-      rejectUnauthorized: false,
-      reconnectPeriod: 0,
-    });
+  function connect(): MqttClient | null {
+    // mqtt.connect() pode lançar de forma SÍNCRONA (ex.: ipAddress com formato inválido).
+    // Isso também é chamado de dentro de um setTimeout (reconexão), onde um throw não
+    // tratado vira uma exceção não capturada que derruba o processo — ver Finding 1.
+    try {
+      const client = mqtt.connect(`mqtts://${ipAddress}:8883`, {
+        username: 'bblp',
+        password: accessCode,
+        rejectUnauthorized: false,
+        reconnectPeriod: 0,
+      });
 
-    client.on('connect', () => {
-      backoffMs = 1000;
-      client.subscribe(`device/${serialNumber}/report`);
-      client.publish(`device/${serialNumber}/request`, JSON.stringify({ pushing: { sequence_id: '0', command: 'pushall' } }));
-    });
+      client.on('connect', () => {
+        backoffMs = 1000;
+        client.subscribe(`device/${serialNumber}/report`);
+        client.publish(`device/${serialNumber}/request`, JSON.stringify({ pushing: { sequence_id: '0', command: 'pushall' } }));
+      });
 
-    client.on('message', async (_topic, payload) => {
-      try {
-        const raw = JSON.parse(payload.toString('utf-8'));
-        const report = parseReport(raw);
-        if (!report) return;
+      client.on('message', async (_topic, payload) => {
+        try {
+          const raw = JSON.parse(payload.toString('utf-8'));
+          const report = parseReport(raw);
+          if (!report) return;
 
-        setStatus({
-          connected: true,
-          gcodeState: report.gcodeState,
-          percent: report.percent ?? undefined,
-          remainingMinutes: report.remainingMinutes ?? undefined,
-          currentFileName: report.fileName ?? undefined,
-        });
-
-        const draft = await tracker.handleReport(report);
-        if (draft) {
-          await PrintJobModel.create({
-            source: 'mqtt',
-            status: 'pending_review',
-            actualPrintTimeMinutes: draft.actualPrintTimeMinutes,
-            success: draft.success,
-            failureReason: draft.failureReason,
-            sourceFileName: draft.sourceFileName ?? undefined,
-            inferredFilamentUsages: draft.inferredFilamentUsages,
-            inferenceUncertain: draft.inferenceUncertain,
+          setStatus({
+            connected: true,
+            gcodeState: report.gcodeState,
+            percent: report.percent ?? undefined,
+            remainingMinutes: report.remainingMinutes ?? undefined,
+            currentFileName: report.fileName ?? undefined,
           });
+
+          const draft = await tracker.handleReport(report);
+          if (draft) {
+            await PrintJobModel.create({
+              source: 'mqtt',
+              status: 'pending_review',
+              actualPrintTimeMinutes: draft.actualPrintTimeMinutes,
+              success: draft.success,
+              failureReason: draft.failureReason,
+              sourceFileName: draft.sourceFileName ?? undefined,
+              inferredFilamentUsages: draft.inferredFilamentUsages,
+              inferenceUncertain: draft.inferenceUncertain,
+            });
+          }
+        } catch (err) {
+          // eslint-disable-next-line no-console
+          console.error('Falha ao processar mensagem MQTT da impressora:', err);
         }
-      } catch (err) {
+      });
+
+      client.on('error', (err) => {
         // eslint-disable-next-line no-console
-        console.error('Falha ao processar mensagem MQTT da impressora:', err);
-      }
-    });
+        console.error('Erro de conexão MQTT com a impressora:', err);
+      });
 
-    client.on('error', (err) => {
+      client.on('close', () => {
+        setStatus({ connected: false });
+        setTimeout(() => {
+          backoffMs = Math.min(backoffMs * 2, MAX_BACKOFF_MS);
+          connect();
+        }, backoffMs);
+      });
+
+      return client;
+    } catch (err) {
       // eslint-disable-next-line no-console
-      console.error('Erro de conexão MQTT com a impressora:', err);
-    });
-
-    client.on('close', () => {
+      console.error('Falha ao conectar ao MQTT da impressora:', err);
       setStatus({ connected: false });
       setTimeout(() => {
         backoffMs = Math.min(backoffMs * 2, MAX_BACKOFF_MS);
         connect();
       }, backoffMs);
-    });
-
-    return client;
+      return null;
+    }
   }
 
   return connect();

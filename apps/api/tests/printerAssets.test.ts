@@ -77,4 +77,15 @@ describe('PrinterAsset CRUD', () => {
     expect(patchRes.status).toBe(200);
     expect(patchRes.body.amsTraySlots[0].filamentTypeId).toBe(filamentTypeId);
   });
+
+  it('rejeita um ipAddress mal formado com 400 (ex.: URL colada em vez de IP puro)', async () => {
+    const app = getTestApp();
+    const res = await request(app).post('/api/printer-assets').send({
+      name: 'A1',
+      purchasePriceBRL: 4000,
+      lifespanHours: 4000,
+      ipAddress: 'http://192.168.0.50',
+    });
+    expect(res.status).toBe(400);
+  });
 });

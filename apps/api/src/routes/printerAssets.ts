@@ -12,7 +12,10 @@ const printerAssetInput = z.object({
   name: z.string().min(1),
   purchasePriceBRL: z.number().nonnegative(),
   lifespanHours: z.number().positive(),
-  ipAddress: z.string().optional(),
+  ipAddress: z
+    .string()
+    .regex(/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/, 'IP inválido — use o formato 192.168.0.50')
+    .optional(),
   accessCode: z.string().optional(),
   serialNumber: z.string().optional(),
   mqttEnabled: z.boolean().optional(),
