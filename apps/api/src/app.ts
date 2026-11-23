@@ -17,6 +17,7 @@ import { reservesRouter } from './routes/reserves';
 import { printerStatusRouter } from './routes/printerStatus';
 import { sourceCredentialsRouter } from './routes/sourceCredentials';
 import { searchTermsRouter } from './routes/searchTerms';
+import { discoveredModelsRouter } from './routes/discoveredModels';
 
 export function createApp(): Express {
   const app = express();
@@ -43,6 +44,7 @@ export function createApp(): Express {
   app.use('/api/printer/status', printerStatusRouter);
   app.use('/api/source-credentials', sourceCredentialsRouter);
   app.use('/api/search-terms', searchTermsRouter);
+  app.use('/api/discovered-models', discoveredModelsRouter);
 
   app.use(errorHandler);
   return app;
