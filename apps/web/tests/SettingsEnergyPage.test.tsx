@@ -1,0 +1,34 @@
+import { screen, waitFor, fireEvent } from '@testing-library/react';
+import { renderWithClient } from './testUtils';
+import SettingsEnergyPage from '../src/pages/SettingsEnergyPage';
+
+describe('SettingsEnergyPage', () => {
+  it('carrega a configuração e envia o PUT ao salvar', async () => {
+    const putBody = vi.fn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          putBody(JSON.parse(String(init.body)));
+          return Promise.resolve({ ok: true, status: 200, json: async () => ({}) });
+        }
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            _id: 'singleton',
+            tariffPerKwhBRL: 0.85,
+            currentFlag: 'verde',
+            flagSurchargePer100KwhBRL: { verde: 0, amarela: 2, vermelha1: 4.5, vermelha2: 7.9 },
+            printerAveragePowerW: 150,
+          }),
+        });
+      })
+    );
+    renderWithClient(<SettingsEnergyPage />);
+    await waitFor(() => expect(screen.getByLabelText('Tarifa (R$/kWh)')).toHaveValue(0.85));
+    fireEvent.change(screen.getByLabelText('Tarifa (R$/kWh)'), { target: { value: '0.95' } });
+    fireEvent.click(screen.getByText('Salvar'));
+    await waitFor(() => expect(putBody).toHaveBeenCalledWith(expect.objectContaining({ tariffPerKwhBRL: 0.95 })));
+  });
+});
