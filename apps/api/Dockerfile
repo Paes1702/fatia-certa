@@ -1,4 +1,8 @@
-FROM node:20-alpine AS builder
+# node:20-alpine foi trocado por node:20-bookworm-slim (Debian) nas duas etapas:
+# o Chromium que o Playwright usa (Task 9, buscador de modelos) exige glibc,
+# que o Alpine (musl) não fornece — sem isso o Playwright falha silenciosamente
+# ao abrir o navegador headless.
+FROM node:20-bookworm-slim AS builder
 WORKDIR /repo
 RUN corepack enable && corepack prepare pnpm@9.12.0 --activate
 COPY pnpm-workspace.yaml package.json ./
@@ -7,12 +11,13 @@ COPY packages/core/package.json packages/core/package.json
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 RUN pnpm install --frozen-lockfile
+RUN npx playwright install --with-deps chromium
 COPY packages/core packages/core
 COPY apps/api apps/api
 RUN pnpm --filter @fatia-certa/core build
 RUN pnpm --filter @fatia-certa/api build
 
-FROM node:20-alpine
+FROM node:20-bookworm-slim
 WORKDIR /repo
 RUN corepack enable && corepack prepare pnpm@9.12.0 --activate
 COPY --from=builder /repo ./
