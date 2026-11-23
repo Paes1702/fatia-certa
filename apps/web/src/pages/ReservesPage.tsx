@@ -80,7 +80,11 @@ export default function ReservesPage() {
             className="w-full rounded border p-2"
           />
         </div>
-        <button onClick={handleWithdraw} className="rounded bg-blue-600 px-3 py-1.5 text-white text-sm">
+        <button
+          onClick={handleWithdraw}
+          disabled={withdrawMutation.isPending}
+          className="rounded bg-blue-600 px-3 py-1.5 text-white text-sm"
+        >
           Registrar retirada
         </button>
         {message && <p className="text-sm text-blue-700">{message}</p>}
