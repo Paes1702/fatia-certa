@@ -1,7 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import multer from 'multer';
 import { PrintJobModel } from '../models/PrintJob';
 import { AppError } from '../errors/AppError';
+import { parseSliceFile } from '../services/sliceFileParser';
+import { FilamentTypeModel } from '../models/FilamentType';
 
 const printJobInput = z.object({
   modelId: z.string(),
@@ -22,6 +25,32 @@ const confirmInput = z.object({
 });
 
 export const printJobsRouter = Router();
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 50 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const lower = file.originalname.toLowerCase();
+    if (lower.endsWith('.3mf') || lower.endsWith('.gcode')) {
+      cb(null, true);
+    } else {
+      cb(new AppError(400, 'Formato de arquivo não suportado — use .3mf ou .gcode'));
+    }
+  },
+});
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+async function guessFilamentTypeId(materialGuess?: string, colorGuess?: string) {
+  if (!materialGuess || !colorGuess) return null;
+  const match = await FilamentTypeModel.findOne({
+    material: new RegExp(`^${escapeRegex(materialGuess)}$`, 'i'),
+    color: new RegExp(`^${escapeRegex(colorGuess)}$`, 'i'),
+  });
+  return match ? match._id : null;
+}
 
 printJobsRouter.get('/', async (req, res) => {
   const filter: Record<string, unknown> = {};
@@ -50,6 +79,36 @@ printJobsRouter.delete('/:id', async (req, res) => {
   const deleted = await PrintJobModel.findByIdAndDelete(req.params.id);
   if (!deleted) throw new AppError(404, 'PrintJob não encontrado');
   res.status(204).send();
+});
+
+printJobsRouter.post('/import', upload.single('file'), async (req, res) => {
+  if (!req.file) throw new AppError(400, 'Nenhum arquivo enviado');
+
+  let parsed;
+  try {
+    parsed = parseSliceFile(req.file.buffer, req.file.originalname);
+  } catch (err) {
+    throw new AppError(400, err instanceof Error ? err.message : 'Falha ao interpretar o arquivo');
+  }
+
+  const inferredFilamentUsages = await Promise.all(
+    parsed.filamentUsages.map(async (usage) => ({
+      filamentTypeId: await guessFilamentTypeId(usage.materialGuess, usage.colorGuess),
+      grams: usage.grams,
+      materialGuess: usage.materialGuess,
+      colorGuess: usage.colorGuess,
+    }))
+  );
+
+  const created = await PrintJobModel.create({
+    source: 'upload',
+    status: 'pending_review',
+    actualPrintTimeMinutes: parsed.printTimeMinutes,
+    inferredFilamentUsages,
+    sourceFileName: req.file.originalname,
+    success: true,
+  });
+  res.status(201).json(created);
 });
 
 export async function getFailureRatePercent(modelId: string): Promise<number> {

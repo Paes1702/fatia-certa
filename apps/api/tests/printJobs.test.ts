@@ -1,9 +1,11 @@
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
+import AdmZip from 'adm-zip';
 import { getTestApp, setupTestDb, teardownTestDb } from './helpers/testApp';
 import { getFailureRatePercent } from '../src/routes/printJobs';
 import { PrintJobModel } from '../src/models/PrintJob';
+import { FilamentTypeModel } from '../src/models/FilamentType';
 
 let mongod: MongoMemoryServer;
 
@@ -159,5 +161,71 @@ describe('fila de confirmação (status pending_review)', () => {
     ]);
     const rate = await getFailureRatePercent(modelId.toString());
     expect(rate).toBe(0);
+  });
+});
+
+const sampleSliceInfoXml = `<?xml version="1.0" encoding="UTF-8"?>
+<config>
+  <plate>
+    <metadata key="prediction" value="3045"/>
+    <filament id="1" type="PLA" color="#FFFFFFFF" used_m="3.5" used_g="12.50"/>
+    <filament id="2" type="PLA" color="#000000FF" used_m="1.2" used_g="4.30"/>
+  </plate>
+</config>`;
+
+describe('POST /api/print-jobs/import', () => {
+  it('importa um .3mf e cria um printJob pendente com os dados extraídos', async () => {
+    const app = getTestApp();
+    const zip = new AdmZip();
+    zip.addFile('Metadata/slice_info.config', Buffer.from(sampleSliceInfoXml, 'utf-8'));
+
+    const res = await request(app)
+      .post('/api/print-jobs/import')
+      .attach('file', zip.toBuffer(), 'peca.3mf');
+
+    expect(res.status).toBe(201);
+    expect(res.body.status).toBe('pending_review');
+    expect(res.body.source).toBe('upload');
+    expect(res.body.sourceFileName).toBe('peca.3mf');
+    expect(res.body.inferredFilamentUsages).toHaveLength(2);
+    expect(res.body.inferredFilamentUsages[0].grams).toBe(12.5);
+    expect(res.body.actualPrintTimeMinutes).toBe(51);
+  });
+
+  it('retorna 400 para um .3mf sem Metadata/slice_info.config', async () => {
+    const app = getTestApp();
+    const zip = new AdmZip();
+    zip.addFile('Metadata/outro.config', Buffer.from('x'));
+    const res = await request(app).post('/api/print-jobs/import').attach('file', zip.toBuffer(), 'peca.3mf');
+    expect(res.status).toBe(400);
+  });
+
+  it('retorna 400 para uma extensão não suportada', async () => {
+    const app = getTestApp();
+    const res = await request(app).post('/api/print-jobs/import').attach('file', Buffer.from('x'), 'peca.stl');
+    expect(res.status).toBe(400);
+  });
+
+  it('retorna 400 quando nenhum arquivo é enviado', async () => {
+    const app = getTestApp();
+    const res = await request(app).post('/api/print-jobs/import');
+    expect(res.status).toBe(400);
+  });
+
+  it('sugere automaticamente um FilamentType quando material e cor batem exatamente com um cadastrado', async () => {
+    const app = getTestApp();
+    const filamentType = await FilamentTypeModel.create({
+      name: 'PLA Branco Teste',
+      material: 'PLA',
+      brand: 'Bambu Lab',
+      color: '#FFFFFFFF',
+      replacementPricePerKg: 120,
+    });
+    const zip = new AdmZip();
+    zip.addFile('Metadata/slice_info.config', Buffer.from(sampleSliceInfoXml, 'utf-8'));
+
+    const res = await request(app).post('/api/print-jobs/import').attach('file', zip.toBuffer(), 'peca.3mf');
+    expect(res.body.inferredFilamentUsages[0].filamentTypeId).toBe(filamentType._id.toString());
+    expect(res.body.inferredFilamentUsages[1].filamentTypeId).toBeNull();
   });
 });

@@ -19,6 +19,10 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(400).json({ error: 'ValidationError', message: err.message });
     return;
   }
+  if (err && err.name === 'MulterError') {
+    res.status(400).json({ error: 'ValidationError', message: err.message });
+    return;
+  }
   // eslint-disable-next-line no-console
   console.error(err);
   res.status(500).json({ error: 'InternalServerError' });
