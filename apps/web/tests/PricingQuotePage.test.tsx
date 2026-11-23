@@ -166,5 +166,108 @@ describe('PricingQuotePage', () => {
         expect.objectContaining({ modelId: 'm1', channelId: 'c1', fiscalRegime: 'pf', quantity: 1 })
       )
     );
+    await waitFor(() => expect(screen.getByText('Venda registrada com sucesso.')).toBeInTheDocument());
+  });
+
+  it('registra a venda no regime MEI ao clicar no botão da coluna MEI', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const postedSale = vi.fn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url.includes('/printable-models')) {
+          return Promise.resolve({ ok: true, status: 200, json: async () => [{ _id: 'm1', name: 'Vaso', filamentUsages: [], printTimeMinutes: 120, postProcessingMinutes: 10 }] });
+        }
+        if (url.includes('/channels')) {
+          return Promise.resolve({ ok: true, status: 200, json: async () => [{ _id: 'c1', name: 'Mercado Livre', type: 'marketplace', feePercent: 0.1, fixedFeeBRL: 1.5, paymentFeePercent: 0.05, requiresInvoice: true }] });
+        }
+        if (url.includes('/pricing/quote')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              costBreakdown: { filamentCostReplacementBRL: 6, energyCostBRL: 0.24, wearCostBRL: 0.64, depreciationCostBRL: 2, laborCostBRL: 10, packagingCostBRL: 2, failureSurchargeBRL: 0, totalCostReplacementBRL: 20.88 },
+              fiscalCompare: {
+                pf: { priceBRL: 38.09, netReceivedBRL: 30.88 },
+                mei: { priceBRL: 45.0, netReceivedBRL: 35.0, dasAllocatedPerSaleBRL: 3.8, overAnnualLimit: false },
+                simples: { priceBRL: 43.0, netReceivedBRL: 33.0, effectiveRatePercent: 0.06 },
+              },
+            }),
+          });
+        }
+        if (url.includes('/sales') && init?.method === 'POST') {
+          postedSale(JSON.parse(String(init.body)));
+          return Promise.resolve({ ok: true, status: 201, json: async () => ({ _id: 's2', priceBRL: 45.0, fiscalRegimeAtSale: 'mei' }) });
+        }
+        return Promise.reject(new Error(`unexpected fetch: ${url}`));
+      })
+    );
+    renderWithClient(<PricingQuotePage />);
+
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Vaso' })).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('Modelo'), { target: { value: 'm1' } });
+    fireEvent.change(screen.getByLabelText('Canal'), { target: { value: 'c1' } });
+    vi.advanceTimersByTime(400);
+    vi.useRealTimers();
+
+    await waitFor(() => expect(screen.getByText('R$ 45.00')).toBeInTheDocument());
+    fireEvent.click(screen.getAllByText('Registrar venda')[1]);
+
+    await waitFor(() =>
+      expect(postedSale).toHaveBeenCalledWith(
+        expect.objectContaining({ modelId: 'm1', channelId: 'c1', fiscalRegime: 'mei', quantity: 1 })
+      )
+    );
+  });
+
+  it('registra a venda no regime Simples ao clicar no botão da coluna Simples', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const postedSale = vi.fn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url.includes('/printable-models')) {
+          return Promise.resolve({ ok: true, status: 200, json: async () => [{ _id: 'm1', name: 'Vaso', filamentUsages: [], printTimeMinutes: 120, postProcessingMinutes: 10 }] });
+        }
+        if (url.includes('/channels')) {
+          return Promise.resolve({ ok: true, status: 200, json: async () => [{ _id: 'c1', name: 'Mercado Livre', type: 'marketplace', feePercent: 0.1, fixedFeeBRL: 1.5, paymentFeePercent: 0.05, requiresInvoice: true }] });
+        }
+        if (url.includes('/pricing/quote')) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              costBreakdown: { filamentCostReplacementBRL: 6, energyCostBRL: 0.24, wearCostBRL: 0.64, depreciationCostBRL: 2, laborCostBRL: 10, packagingCostBRL: 2, failureSurchargeBRL: 0, totalCostReplacementBRL: 20.88 },
+              fiscalCompare: {
+                pf: { priceBRL: 38.09, netReceivedBRL: 30.88 },
+                mei: { priceBRL: 45.0, netReceivedBRL: 35.0, dasAllocatedPerSaleBRL: 3.8, overAnnualLimit: false },
+                simples: { priceBRL: 43.0, netReceivedBRL: 33.0, effectiveRatePercent: 0.06 },
+              },
+            }),
+          });
+        }
+        if (url.includes('/sales') && init?.method === 'POST') {
+          postedSale(JSON.parse(String(init.body)));
+          return Promise.resolve({ ok: true, status: 201, json: async () => ({ _id: 's3', priceBRL: 43.0, fiscalRegimeAtSale: 'simples' }) });
+        }
+        return Promise.reject(new Error(`unexpected fetch: ${url}`));
+      })
+    );
+    renderWithClient(<PricingQuotePage />);
+
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Vaso' })).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('Modelo'), { target: { value: 'm1' } });
+    fireEvent.change(screen.getByLabelText('Canal'), { target: { value: 'c1' } });
+    vi.advanceTimersByTime(400);
+    vi.useRealTimers();
+
+    await waitFor(() => expect(screen.getByText('R$ 43.00')).toBeInTheDocument());
+    fireEvent.click(screen.getAllByText('Registrar venda')[2]);
+
+    await waitFor(() =>
+      expect(postedSale).toHaveBeenCalledWith(
+        expect.objectContaining({ modelId: 'm1', channelId: 'c1', fiscalRegime: 'simples', quantity: 1 })
+      )
+    );
   });
 });
