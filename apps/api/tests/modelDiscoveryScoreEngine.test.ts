@@ -1,0 +1,80 @@
+import { scoreListings } from '../src/integrations/modelDiscovery/scoreEngine';
+import { ListingForScoring } from '../src/integrations/modelDiscovery/types';
+
+function listing(partial: Partial<ListingForScoring>): ListingForScoring {
+  return {
+    source: 'mercadoLivre',
+    searchTerm: 'organizador de mesa',
+    sourceUrl: 'https://example.com/1',
+    title: 'Item',
+    ...partial,
+  };
+}
+
+describe('scoreListings', () => {
+  it('calcula os 4 componentes quando todos os dados estão disponíveis e marca isPartialScore:false', () => {
+    const [scored] = scoreListings([
+      listing({
+        demandSignalRaw: 10,
+        printTimeMinutes: 120, // 2h -> throughput ótimo (100)
+        fitsA1Volume: true, // 100
+        observedPrice: 100,
+        observedPriceCurrency: 'BRL',
+        marginEstimateBRL: 50, // 50% de margem -> 100
+      }),
+    ]);
+    expect(scored.scoreComponents).toEqual({ demand: 100, throughput: 100, volumeFit: 100, margin: 100 });
+    expect(scored.compositeScore).toBe(100);
+    expect(scored.isPartialScore).toBe(false);
+  });
+
+  it('marca componentes ausentes como null e calcula o score só com os disponíveis (caso Mercado Livre/Etsy/Thingiverse)', () => {
+    const [scored] = scoreListings([listing({ demandSignalRaw: 10 })]);
+    expect(scored.scoreComponents).toEqual({ demand: 100, throughput: null, volumeFit: null, margin: null });
+    expect(scored.compositeScore).toBe(100);
+    expect(scored.isPartialScore).toBe(true);
+  });
+
+  it('calcula o percentil de demanda relativo ao próprio lote de resultados', () => {
+    const scored = scoreListings([
+      listing({ demandSignalRaw: 10 }),
+      listing({ demandSignalRaw: 20 }),
+      listing({ demandSignalRaw: 30 }),
+    ]);
+    expect(scored.map((s) => s.scoreComponents.demand)).toEqual([0, 50, 100]);
+  });
+
+  it('não calcula margem quando a moeda observada não é BRL', () => {
+    const [scored] = scoreListings([
+      listing({
+        printTimeMinutes: 120,
+        observedPrice: 20,
+        observedPriceCurrency: 'USD',
+        marginEstimateBRL: 10,
+      }),
+    ]);
+    expect(scored.scoreComponents.margin).toBeNull();
+  });
+
+  it('throughput: até 4h é ótimo (100), 12h+ é ruim (0), linear entre os dois', () => {
+    const scored = scoreListings([
+      listing({ printTimeMinutes: 60 }), // 1h
+      listing({ printTimeMinutes: 480 }), // 8h -> meio do caminho
+      listing({ printTimeMinutes: 900 }), // 15h
+    ]);
+    expect(scored[0].scoreComponents.throughput).toBe(100);
+    expect(scored[1].scoreComponents.throughput).toBe(50);
+    expect(scored[2].scoreComponents.throughput).toBe(0);
+  });
+
+  it('volumeFit: null quando fitsA1Volume é null/undefined, nunca penaliza por falta de dado', () => {
+    const [scored] = scoreListings([listing({ fitsA1Volume: undefined })]);
+    expect(scored.scoreComponents.volumeFit).toBeNull();
+  });
+
+  it('isPartialScore:false só quando os 4 componentes estão presentes; compositeScore:null quando nenhum está', () => {
+    const [scored] = scoreListings([listing({})]);
+    expect(scored.compositeScore).toBeNull();
+    expect(scored.isPartialScore).toBe(true);
+  });
+});
