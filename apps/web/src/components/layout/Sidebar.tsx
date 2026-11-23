@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 
 const navItems = [
@@ -12,10 +13,22 @@ const navItems = [
 ];
 
 export function Sidebar() {
+  const [isOpen, setIsOpen] = useState(false);
+
   return (
     <nav className="w-56 shrink-0 bg-gray-900 text-white min-h-screen p-4">
-      <h1 className="text-lg font-semibold mb-6">Fatia Certa</h1>
-      <ul className="space-y-1">
+      <div className="flex items-center justify-between mb-6 md:mb-6">
+        <h1 className="text-lg font-semibold">Fatia Certa</h1>
+        <button
+          type="button"
+          onClick={() => setIsOpen((prev) => !prev)}
+          className="md:hidden rounded px-2 py-1 text-sm hover:bg-gray-800"
+          aria-label="Alternar menu"
+        >
+          ☰
+        </button>
+      </div>
+      <ul className={`space-y-1 ${isOpen ? 'block' : 'hidden'} md:block`}>
         {navItems.map((item) => (
           <li key={item.to}>
             <NavLink
