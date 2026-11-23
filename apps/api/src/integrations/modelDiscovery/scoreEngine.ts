@@ -12,10 +12,27 @@ function computeDemandPercentiles(listings: ListingForScoring[]): (number | null
   const sorted = [...withSignal].sort((a, b) => a.value - b.value);
   const result: (number | null)[] = listings.map(() => null);
 
-  sorted.forEach((entry, rank) => {
-    const percentile = sorted.length === 1 ? 100 : (rank / (sorted.length - 1)) * 100;
-    result[entry.index] = roundScore(percentile);
-  });
+  // Group by equal values and assign average-rank percentiles (tie-aware)
+  let i = 0;
+  while (i < sorted.length) {
+    const currentValue = sorted[i].value;
+    const groupStart = i;
+
+    // Find all entries with the same value
+    while (i < sorted.length && sorted[i].value === currentValue) {
+      i++;
+    }
+    const groupEnd = i - 1;
+
+    // Compute average rank for this group
+    const avgRank = (groupStart + groupEnd) / 2;
+    const percentile = sorted.length === 1 ? 100 : (avgRank / (sorted.length - 1)) * 100;
+
+    // Assign the same percentile to all members of the group
+    for (let j = groupStart; j <= groupEnd; j++) {
+      result[sorted[j].index] = roundScore(percentile);
+    }
+  }
 
   return result;
 }

@@ -77,4 +77,23 @@ describe('scoreListings', () => {
     expect(scored.compositeScore).toBeNull();
     expect(scored.isPartialScore).toBe(true);
   });
+
+  it('atribui o mesmo percentil para múltiplas listagens com o mesmo demandSignalRaw (tie-aware)', () => {
+    const scored = scoreListings([
+      listing({ demandSignalRaw: 10 }),
+      listing({ demandSignalRaw: 10 }),
+      listing({ demandSignalRaw: 10 }),
+    ]);
+    expect(scored.map((s) => s.scoreComponents.demand)).toEqual([50, 50, 50]);
+  });
+
+  it('atribui percentis corretos com múltiplos grupos de ties', () => {
+    const scored = scoreListings([
+      listing({ demandSignalRaw: 10 }),
+      listing({ demandSignalRaw: 10 }),
+      listing({ demandSignalRaw: 20 }),
+      listing({ demandSignalRaw: 30 }),
+    ]);
+    expect(scored.map((s) => s.scoreComponents.demand)).toEqual([17, 17, 67, 100]);
+  });
 });
