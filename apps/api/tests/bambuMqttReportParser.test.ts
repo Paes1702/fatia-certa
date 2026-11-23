@@ -71,7 +71,7 @@ describe('parseReport', () => {
     expect(result?.trays).toEqual([{ slotIndex: 0, remain: 10 }]);
   });
 
-  it('ignora entradas null em tray[] sem lancar erro', () => {
+  it('ignora entradas null em tray[] sem lancar erro, preservando o slotIndex correto da tray seguinte', () => {
     const raw = {
       print: {
         gcode_state: 'RUNNING',
@@ -80,6 +80,8 @@ describe('parseReport', () => {
     };
     const result = parseReport(raw);
     expect(result).not.toBeNull();
-    expect(result?.trays).toEqual([{ slotIndex: 0, remain: 20 }]);
+    // A tray nula ocupa a posição 0 (slot físico real). A tray sobrevivente é a SEGUNDA
+    // fisicamente, então deve receber slotIndex: 1, não 0 — ver Finding 3 da revisão final.
+    expect(result?.trays).toEqual([{ slotIndex: 1, remain: 20 }]);
   });
 });

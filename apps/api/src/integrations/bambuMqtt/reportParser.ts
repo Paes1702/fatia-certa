@@ -35,12 +35,24 @@ export function parseReport(raw: unknown): ParsedReport | null {
   const trays: ParsedTray[] = [];
   const ams = p.ams as Record<string, unknown> | undefined;
   const amsUnits = Array.isArray(ams?.ams) ? (ams!.ams as Record<string, unknown>[]) : [];
+  // slotIndex é um contador posicional (o payload real do Bambu MQTT, como estabelecido
+  // pelos fixtures/testes existentes, não carrega um id estável por tray). Por isso o
+  // contador PRECISA avançar mesmo quando uma tray malformada (null) é pulada dentro de
+  // uma unit válida — do contrário uma tray nula desloca o slotIndex de todas as trays
+  // seguintes NA MESMA unit, fazendo o jobTracker (que mapeia slotIndex -> filamentTypeId
+  // via amsTraySlots) atribuir o consumo ao filamento errado com confiança total.
+  // Uma unit inteira nula/malformada é diferente: não sabemos quantas trays ela teria,
+  // então não há uma contagem honesta a avançar — ela continua sendo pulada sem ajustar
+  // o contador (ver teste "ignora entradas null em ams.ams[]").
   let slotIndex = 0;
   for (const unit of amsUnits) {
     if (typeof unit !== 'object' || unit === null) continue;
     const unitTrays = Array.isArray(unit.tray) ? (unit.tray as Record<string, unknown>[]) : [];
     for (const tray of unitTrays) {
-      if (typeof tray !== 'object' || tray === null) continue;
+      if (typeof tray !== 'object' || tray === null) {
+        slotIndex += 1;
+        continue;
+      }
       const remain = typeof tray.remain === 'number' ? tray.remain : -1;
       trays.push({ slotIndex, remain });
       slotIndex += 1;
