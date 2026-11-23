@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { usePrintableModels } from '../api/printableModels';
 import { useChannels } from '../api/channels';
 import { usePricingQuote, PricingQuoteInput } from '../api/pricing';
+import { useCreateSale } from '../api/sales';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { Tooltip } from '../components/Tooltip';
 import { tooltipTexts, fiscalDisclaimer } from '../constants/tooltipTexts';
@@ -22,11 +23,13 @@ function FiscalColumn({
   priceBRL,
   netReceivedBRL,
   tooltipTerms,
+  onRegister,
 }: {
   title: string;
   priceBRL: number;
   netReceivedBRL: number;
   tooltipTerms: { label: string; text: string; value?: string }[];
+  onRegister: () => void;
 }) {
   return (
     <div className="border rounded p-3">
@@ -40,6 +43,9 @@ function FiscalColumn({
           <Tooltip text={term.text} />
         </p>
       ))}
+      <button onClick={onRegister} className="mt-2 w-full rounded bg-green-600 px-2 py-1 text-sm text-white">
+        Registrar venda
+      </button>
     </div>
   );
 }
@@ -65,6 +71,20 @@ export default function PricingQuotePage() {
   const debouncedInput = useDebouncedValue(rawInput, 400);
 
   const { data, isLoading, error } = usePricingQuote(debouncedInput);
+
+  const createSale = useCreateSale();
+  const [saleMessage, setSaleMessage] = useState<string | null>(null);
+
+  function handleRegisterSale(regime: 'pf' | 'mei' | 'simples') {
+    if (!rawInput) return;
+    createSale.mutate(
+      { ...rawInput, fiscalRegime: regime, quantity: 1 },
+      {
+        onSuccess: () => setSaleMessage('Venda registrada com sucesso.'),
+        onError: (e) => setSaleMessage(e instanceof Error ? e.message : 'Erro ao registrar venda.'),
+      }
+    );
+  }
 
   return (
     <div className="p-4">
@@ -186,11 +206,13 @@ export default function PricingQuotePage() {
             priceBRL={data.fiscalCompare.pf.priceBRL}
             netReceivedBRL={data.fiscalCompare.pf.netReceivedBRL}
             tooltipTerms={[{ label: 'Nota Fiscal', text: tooltipTexts.nf }]}
+            onRegister={() => handleRegisterSale('pf')}
           />
           <FiscalColumn
             title="MEI"
             priceBRL={data.fiscalCompare.mei.priceBRL}
             netReceivedBRL={data.fiscalCompare.mei.netReceivedBRL}
+            onRegister={() => handleRegisterSale('mei')}
             tooltipTerms={[
               {
                 label: 'DAS por venda',
@@ -208,6 +230,7 @@ export default function PricingQuotePage() {
             title="Simples Nacional"
             priceBRL={data.fiscalCompare.simples.priceBRL}
             netReceivedBRL={data.fiscalCompare.simples.netReceivedBRL}
+            onRegister={() => handleRegisterSale('simples')}
             tooltipTerms={[
               {
                 label: 'Alíquota efetiva',
@@ -219,6 +242,7 @@ export default function PricingQuotePage() {
         </div>
       )}
       {data && <p className="text-xs text-gray-500 italic">{fiscalDisclaimer}</p>}
+      {saleMessage && <p className="mt-2 text-sm text-blue-700">{saleMessage}</p>}
     </div>
   );
 }
