@@ -6,6 +6,7 @@ import { getTestApp, setupTestDb, teardownTestDb } from './helpers/testApp';
 import { getFailureRatePercent } from '../src/routes/printJobs';
 import { PrintJobModel } from '../src/models/PrintJob';
 import { FilamentTypeModel } from '../src/models/FilamentType';
+import { backfillMissingStatus } from '../src/startup/backfillMissingStatus';
 
 let mongod: MongoMemoryServer;
 
@@ -227,5 +228,43 @@ describe('POST /api/print-jobs/import', () => {
     const res = await request(app).post('/api/print-jobs/import').attach('file', zip.toBuffer(), 'peca.3mf');
     expect(res.body.inferredFilamentUsages[0].filamentTypeId).toBe(filamentType._id.toString());
     expect(res.body.inferredFilamentUsages[1].filamentTypeId).toBeNull();
+  });
+
+  it('define inferenceUncertain: true quando algum uso de filamento não tem FilamentType correspondente', async () => {
+    const app = getTestApp();
+    // Nenhum FilamentType cadastrado — nenhuma cor/material do .3mf vai casar.
+    const zip = new AdmZip();
+    zip.addFile('Metadata/slice_info.config', Buffer.from(sampleSliceInfoXml, 'utf-8'));
+
+    const res = await request(app).post('/api/print-jobs/import').attach('file', zip.toBuffer(), 'peca.3mf');
+    expect(res.status).toBe(201);
+    expect(res.body.inferenceUncertain).toBe(true);
+  });
+});
+
+describe('backfillMissingStatus', () => {
+  it('preenche status: confirmed em documentos pré-existentes sem o campo status', async () => {
+    // Usamos insertOne diretamente na collection (bypassando o Mongoose) para simular
+    // fielmente um documento gravado pela Fase 1/2, antes do campo `status` existir —
+    // PrintJobModel.create() aplicaria o default e não reproduziria o bug.
+    const modelId = new mongoose.Types.ObjectId();
+    const insertResult = await PrintJobModel.collection.insertOne({
+      modelId,
+      source: 'manual',
+      actualPrintTimeMinutes: 120,
+      success: true,
+      date: new Date(),
+    });
+
+    const beforeDoc = await PrintJobModel.collection.findOne({ _id: insertResult.insertedId });
+    expect(beforeDoc?.status).toBeUndefined();
+
+    await backfillMissingStatus();
+
+    const afterDoc = await PrintJobModel.collection.findOne({ _id: insertResult.insertedId });
+    expect(afterDoc?.status).toBe('confirmed');
+
+    const confirmedJobs = await PrintJobModel.find({ status: 'confirmed' });
+    expect(confirmedJobs.map((j) => j._id.toString())).toContain(insertResult.insertedId.toString());
   });
 });

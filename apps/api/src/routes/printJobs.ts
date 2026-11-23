@@ -18,7 +18,7 @@ const printJobInput = z.object({
 
 const confirmInput = z.object({
   modelId: z.string(),
-  actualFilamentUsages: z.array(z.object({ filamentTypeId: z.string(), grams: z.number().nonnegative() })).optional(),
+  actualFilamentUsages: z.array(z.object({ filamentTypeId: z.string().min(1), grams: z.number().nonnegative() })).optional(),
   actualPrintTimeMinutes: z.number().nonnegative().optional(),
   success: z.boolean().optional(),
   failureReason: z.string().optional(),
@@ -99,12 +99,18 @@ printJobsRouter.post('/import', upload.single('file'), async (req, res) => {
       colorGuess: usage.colorGuess,
     }))
   );
+  // Quando qualquer uso não pôde ser automaticamente mapeado a um FilamentType cadastrado
+  // (o caso comum para upload: a cor do .3mf é um hex cru tipo #FFFFFFFF, que raramente bate
+  // com o rótulo humano do FilamentType), marcamos o job como incerto para que o aviso
+  // âmbar apareça na fila de confirmação em vez de passar silenciosamente.
+  const inferenceUncertain = inferredFilamentUsages.some((u) => u.filamentTypeId === null);
 
   const created = await PrintJobModel.create({
     source: 'upload',
     status: 'pending_review',
     actualPrintTimeMinutes: parsed.printTimeMinutes,
     inferredFilamentUsages,
+    inferenceUncertain,
     sourceFileName: req.file.originalname,
     success: true,
   });

@@ -42,16 +42,22 @@ function parse3mf(buffer: Buffer): ParsedSliceFile {
   }
 
   if (filamentUsages.length === 0) throw new Error('Nenhum uso de filamento encontrado no .3mf');
+  if (filamentUsages.some((u) => Number.isNaN(u.grams))) {
+    throw new Error('Valor de consumo de filamento inválido no arquivo');
+  }
   return { filamentUsages, printTimeMinutes };
 }
 
 function parseGcode(buffer: Buffer): ParsedSliceFile {
   const header = buffer.subarray(0, 2000).toString('utf-8');
 
-  const timeMatch = header.match(/;\s*(?:model printing time|total estimated time)[^:]*:\s*([^\n;]+)/i);
+  // Bambu Studio / família PrusaSlicer emitem o cabeçalho com "=" como separador
+  // (ex.: "; filament used [g] = 12.50"), não ":" — mas o formato antigo com ":" também
+  // é aceito, para compatibilidade com cabeçalhos de outras fontes/fatiadores.
+  const timeMatch = header.match(/;\s*(?:model printing time|total estimated time)[^:=]*[:=]\s*([^\n;]+)/i);
   const printTimeMinutes = timeMatch ? parseDurationToMinutes(timeMatch[1]) : 0;
 
-  const usedGMatch = header.match(/;\s*filament used \[g\]\s*:\s*([^\n]+)/i);
+  const usedGMatch = header.match(/;\s*filament used \[g\]\s*[:=]\s*([^\n]+)/i);
   const typesMatch = header.match(/;\s*filament_type\s*=\s*([^\n]+)/i);
   const colorsMatch = header.match(/;\s*filament_colour\s*=\s*([^\n]+)/i);
 
@@ -62,6 +68,10 @@ function parseGcode(buffer: Buffer): ParsedSliceFile {
   const grams = usedGMatch[1].split(',').map((v) => Number(v.trim()));
   const types = typesMatch ? typesMatch[1].split(';').map((v) => v.trim()) : [];
   const colors = colorsMatch ? colorsMatch[1].split(';').map((v) => v.trim()) : [];
+
+  if (grams.some((g) => Number.isNaN(g))) {
+    throw new Error('Valor de consumo de filamento inválido no arquivo');
+  }
 
   const filamentUsages: ParsedFilamentUsage[] = grams.map((g, i) => ({
     materialGuess: types[i],
