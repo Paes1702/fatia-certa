@@ -25,12 +25,14 @@ function FiscalColumn({
   netReceivedBRL,
   tooltipTerms,
   onRegister,
+  disabled,
 }: {
   title: string;
   priceBRL: number;
   netReceivedBRL: number;
   tooltipTerms: { label: string; text: string; value?: string }[];
   onRegister: () => void;
+  disabled: boolean;
 }) {
   return (
     <div className="border rounded p-3">
@@ -44,7 +46,11 @@ function FiscalColumn({
           <Tooltip text={term.text} />
         </p>
       ))}
-      <button onClick={onRegister} className="mt-2 w-full rounded bg-green-600 px-2 py-1 text-sm text-white">
+      <button
+        onClick={onRegister}
+        disabled={disabled}
+        className="mt-2 w-full rounded bg-green-600 px-2 py-1 text-sm text-white disabled:opacity-50"
+      >
         Registrar venda
       </button>
     </div>
@@ -62,6 +68,7 @@ export default function PricingQuotePage() {
   const [laborCostPerHourBRL, setLaborCostPerHourBRL] = useState(20);
   const [packagingCostBRL, setPackagingCostBRL] = useState(2);
   const [estimatedSalesPerMonth, setEstimatedSalesPerMonth] = useState(15);
+  const [quantity, setQuantity] = useState(1);
 
   const rawInput: PricingQuoteInput | null = useMemo(
     () =>
@@ -72,15 +79,17 @@ export default function PricingQuotePage() {
   );
   const debouncedInput = useDebouncedValue(rawInput, 400);
 
-  const { data, isLoading, error } = usePricingQuote(debouncedInput);
+  const { data, isLoading, error, isFetching } = usePricingQuote(debouncedInput);
 
   const createSale = useCreateSale();
   const [saleMessage, setSaleMessage] = useState<string | null>(null);
 
+  const saleButtonsDisabled = createSale.isPending || isFetching;
+
   function handleRegisterSale(regime: 'pf' | 'mei' | 'simples') {
     if (!rawInput) return;
     createSale.mutate(
-      { ...rawInput, fiscalRegime: regime, quantity: 1 },
+      { ...rawInput, fiscalRegime: regime, quantity },
       {
         onSuccess: () => setSaleMessage('Venda registrada com sucesso.'),
         onError: (e) => setSaleMessage(e instanceof Error ? e.message : 'Erro ao registrar venda.'),
@@ -97,7 +106,7 @@ export default function PricingQuotePage() {
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-4 mb-6 max-w-xl">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 max-w-xl">
         <div>
           <label htmlFor="model-select" className="block text-sm font-medium mb-1">
             Modelo
@@ -182,6 +191,18 @@ export default function PricingQuotePage() {
             className="w-full rounded border p-2"
           />
         </div>
+        <div>
+          <label htmlFor="quantity-input" className="block text-sm font-medium mb-1">
+            Quantidade
+          </label>
+          <input
+            id="quantity-input"
+            type="number"
+            value={quantity}
+            onChange={(e) => setQuantity(Number(e.target.value))}
+            className="w-full rounded border p-2"
+          />
+        </div>
       </div>
 
       {!rawInput && <p className="text-gray-500">Selecione um modelo e um canal para ver a cotação.</p>}
@@ -190,7 +211,10 @@ export default function PricingQuotePage() {
 
       {data && (
         <div className="mb-6">
-          <h3 className="font-semibold mb-2">Custo de produção</h3>
+          <h3 className="font-semibold mb-2">
+            Custo de produção
+            {isFetching && <span className="ml-2 text-xs font-normal text-gray-500">Atualizando...</span>}
+          </h3>
           <table className="text-sm">
             <tbody>
               {Object.entries(costLabels).map(([key, label]) => (
@@ -207,19 +231,21 @@ export default function PricingQuotePage() {
       )}
 
       {data && (
-        <div className="grid grid-cols-3 gap-4 max-w-3xl mb-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-3xl mb-4">
           <FiscalColumn
             title="Pessoa Física"
             priceBRL={data.fiscalCompare.pf.priceBRL}
             netReceivedBRL={data.fiscalCompare.pf.netReceivedBRL}
             tooltipTerms={[{ label: 'Nota Fiscal', text: tooltipTexts.nf }]}
             onRegister={() => handleRegisterSale('pf')}
+            disabled={saleButtonsDisabled}
           />
           <FiscalColumn
             title="MEI"
             priceBRL={data.fiscalCompare.mei.priceBRL}
             netReceivedBRL={data.fiscalCompare.mei.netReceivedBRL}
             onRegister={() => handleRegisterSale('mei')}
+            disabled={saleButtonsDisabled}
             tooltipTerms={[
               {
                 label: 'DAS por venda',
@@ -238,6 +264,7 @@ export default function PricingQuotePage() {
             priceBRL={data.fiscalCompare.simples.priceBRL}
             netReceivedBRL={data.fiscalCompare.simples.netReceivedBRL}
             onRegister={() => handleRegisterSale('simples')}
+            disabled={saleButtonsDisabled}
             tooltipTerms={[
               {
                 label: 'Alíquota efetiva',
