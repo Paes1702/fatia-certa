@@ -112,4 +112,62 @@ describe('startBambuMqttIfConfigured', () => {
 
     expect(getStatus().connected).toBe(false);
   });
+
+  it('segue o cronograma de backoff exponencial (1s → 2s, reset para 1s após reconexão bem-sucedida)', async () => {
+    await PrinterAssetModel.create({
+      name: 'A1',
+      purchasePriceBRL: 4000,
+      lifespanHours: 4000,
+      mqttEnabled: true,
+      ipAddress: '192.168.0.50',
+      accessCode: '12345678',
+      serialNumber: 'AC12345',
+    });
+    // Cada chamada a mqtt.connect (incluindo as reconexões internas) retorna um fake client novo.
+    (mqtt.connect as jest.Mock).mockImplementation(() => makeFakeClient());
+
+    // Primeira conexão: com timers REAIS, para não interferir na query real do Mongoose/driver Mongo.
+    const client1 = await startBambuMqttIfConfigured();
+    expect(client1).not.toBeNull();
+    expect(mqtt.connect).toHaveBeenCalledTimes(1);
+
+    jest.useFakeTimers();
+    try {
+      // 1º close: reconexão agendada via setTimeout, não disparada de forma síncrona.
+      client1!.emit('close');
+      expect(mqtt.connect).toHaveBeenCalledTimes(1);
+
+      // Ainda não passaram os ~1000ms do backoff inicial.
+      jest.advanceTimersByTime(999);
+      expect(mqtt.connect).toHaveBeenCalledTimes(1);
+
+      // Completa 1000ms: 1ª reconexão (2ª chamada a mqtt.connect).
+      jest.advanceTimersByTime(1);
+      expect(mqtt.connect).toHaveBeenCalledTimes(2);
+
+      const client2 = (mqtt.connect as jest.Mock).mock.results[1].value;
+
+      // 2º close (sem 'connect' bem-sucedido entre eles): backoff deve ter dobrado para ~2000ms.
+      client2.emit('close');
+      jest.advanceTimersByTime(1999);
+      expect(mqtt.connect).toHaveBeenCalledTimes(2);
+
+      jest.advanceTimersByTime(1);
+      expect(mqtt.connect).toHaveBeenCalledTimes(3);
+
+      const client3 = (mqtt.connect as jest.Mock).mock.results[2].value;
+
+      // Reconexão bem-sucedida reseta o backoff para ~1000ms antes do próximo close.
+      client3.emit('connect');
+      client3.emit('close');
+
+      jest.advanceTimersByTime(999);
+      expect(mqtt.connect).toHaveBeenCalledTimes(3);
+
+      jest.advanceTimersByTime(1);
+      expect(mqtt.connect).toHaveBeenCalledTimes(4);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
