@@ -12,6 +12,7 @@ export default function SettingsEnergyPage() {
   const { data } = useEnergyConfig();
   const updateMutation = useUpdateEnergyConfig();
   const [form, setForm] = useState<EnergyConfig | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (data && !form) setForm(data);
@@ -20,7 +21,10 @@ export default function SettingsEnergyPage() {
   if (!form) return <p className="p-4">Carregando...</p>;
 
   function handleSave() {
-    updateMutation.mutate(form as EnergyConfig);
+    updateMutation.mutate(form as EnergyConfig, {
+      onSuccess: () => setMessage('Configuração salva.'),
+      onError: (e) => setMessage(e instanceof Error ? e.message : 'Erro ao salvar.'),
+    });
   }
 
   return (
@@ -92,9 +96,14 @@ export default function SettingsEnergyPage() {
             className="w-full rounded border p-2"
           />
         </div>
-        <button onClick={handleSave} className="rounded bg-blue-600 px-3 py-1.5 text-white text-sm">
+        <button
+          onClick={handleSave}
+          disabled={updateMutation.isPending}
+          className="rounded bg-blue-600 px-3 py-1.5 text-white text-sm"
+        >
           Salvar
         </button>
+        {message && <p className="text-sm text-blue-700 mt-2">{message}</p>}
       </div>
     </div>
   );

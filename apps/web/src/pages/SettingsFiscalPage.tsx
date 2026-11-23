@@ -7,6 +7,7 @@ export default function SettingsFiscalPage() {
   const { data } = useFiscalConfig();
   const updateMutation = useUpdateFiscalConfig();
   const [form, setForm] = useState<FiscalConfig | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (data && !form) setForm(data);
@@ -31,7 +32,10 @@ export default function SettingsFiscalPage() {
   }
 
   function handleSave() {
-    updateMutation.mutate(form as FiscalConfig);
+    updateMutation.mutate(form as FiscalConfig, {
+      onSuccess: () => setMessage('Configuração salva.'),
+      onError: (e) => setMessage(e instanceof Error ? e.message : 'Erro ao salvar.'),
+    });
   }
 
   return (
@@ -107,9 +111,14 @@ export default function SettingsFiscalPage() {
         + Adicionar faixa
       </button>
       <div>
-        <button onClick={handleSave} className="rounded bg-blue-600 px-3 py-1.5 text-white text-sm">
+        <button
+          onClick={handleSave}
+          disabled={updateMutation.isPending}
+          className="rounded bg-blue-600 px-3 py-1.5 text-white text-sm"
+        >
           Salvar
         </button>
+        {message && <p className="text-sm text-blue-700 mt-2">{message}</p>}
       </div>
     </div>
   );
