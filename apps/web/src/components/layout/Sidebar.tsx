@@ -7,6 +7,7 @@ const navItems = [
   { to: '/manutencao', label: 'Manutenção & Ativos' },
   { to: '/canais', label: 'Canais' },
   { to: '/modelos', label: 'Modelos' },
+  { to: '/impressoes', label: 'Impressões' },
   { to: '/configuracoes', label: 'Configurações' },
   { to: '/reservas', label: 'Reservas' },
   { to: '/vendas', label: 'Vendas' },
