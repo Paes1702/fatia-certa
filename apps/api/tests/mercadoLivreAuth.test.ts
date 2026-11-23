@@ -68,6 +68,21 @@ describe('GET /api/auth/mercado-livre/callback', () => {
     expect(saved?.mercadoLivre?.accessToken).toBe('access-abc');
     expect(saved?.mercadoLivre?.refreshToken).toBe('refresh-xyz');
   });
+
+  it('retorna 400 quando fetch falha com erro de rede', async () => {
+    await SourceCredentialsModel.create({
+      _id: 'singleton',
+      mercadoLivre: { clientId: 'client-123', clientSecret: 'secret-456' },
+    });
+    const app = getTestApp();
+    const startRes = await request(app).get('/api/auth/mercado-livre/start');
+    const state = new URL(startRes.headers.location).searchParams.get('state');
+
+    jest.spyOn(global, 'fetch').mockRejectedValue(new Error('network failure'));
+
+    const callbackRes = await request(app).get(`/api/auth/mercado-livre/callback?code=abc123&state=${state}`);
+    expect(callbackRes.status).toBe(400);
+  });
 });
 
 describe('ensureFreshAccessToken', () => {
@@ -116,6 +131,20 @@ describe('ensureFreshAccessToken', () => {
       },
     });
     jest.spyOn(global, 'fetch').mockResolvedValue({ ok: false } as Response);
+
+    const token = await ensureFreshAccessToken();
+    expect(token).toBeNull();
+  });
+
+  it('retorna null quando fetch falha com erro de rede', async () => {
+    await SourceCredentialsModel.create({
+      _id: 'singleton',
+      mercadoLivre: {
+        clientId: 'c', clientSecret: 's', accessToken: 'old', refreshToken: 'refresh-1',
+        tokenExpiresAt: new Date(Date.now() - 1000),
+      },
+    });
+    jest.spyOn(global, 'fetch').mockRejectedValue(new Error('network failure'));
 
     const token = await ensureFreshAccessToken();
     expect(token).toBeNull();

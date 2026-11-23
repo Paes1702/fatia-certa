@@ -40,20 +40,24 @@ export async function exchangeCodeForTokens(
   clientId: string,
   clientSecret: string
 ): Promise<{ accessToken: string; refreshToken: string; expiresIn: number } | null> {
-  const res = await fetch('https://api.mercadolibre.com/oauth/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      client_id: clientId,
-      client_secret: clientSecret,
-      code,
-      redirect_uri: getRedirectUri(),
-    }),
-  });
-  if (!res.ok) return null;
-  const data = (await res.json()) as { access_token: string; refresh_token: string; expires_in: number };
-  return { accessToken: data.access_token, refreshToken: data.refresh_token, expiresIn: data.expires_in };
+  try {
+    const res = await fetch('https://api.mercadolibre.com/oauth/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        client_id: clientId,
+        client_secret: clientSecret,
+        code,
+        redirect_uri: getRedirectUri(),
+      }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { access_token: string; refresh_token: string; expires_in: number };
+    return { accessToken: data.access_token, refreshToken: data.refresh_token, expiresIn: data.expires_in };
+  } catch (error) {
+    return null;
+  }
 }
 
 export async function ensureFreshAccessToken(): Promise<string | null> {
@@ -64,25 +68,29 @@ export async function ensureFreshAccessToken(): Promise<string | null> {
   const expiresAt = ml.tokenExpiresAt?.getTime() ?? 0;
   if (expiresAt > Date.now() + 60_000) return ml.accessToken;
 
-  const res = await fetch('https://api.mercadolibre.com/oauth/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'refresh_token',
-      client_id: ml.clientId,
-      client_secret: ml.clientSecret,
-      refresh_token: ml.refreshToken,
-    }),
-  });
-  if (!res.ok) return null;
+  try {
+    const res = await fetch('https://api.mercadolibre.com/oauth/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        client_id: ml.clientId,
+        client_secret: ml.clientSecret,
+        refresh_token: ml.refreshToken,
+      }),
+    });
+    if (!res.ok) return null;
 
-  const data = (await res.json()) as { access_token: string; refresh_token: string; expires_in: number };
-  await SourceCredentialsModel.findByIdAndUpdate('singleton', {
-    $set: {
-      'mercadoLivre.accessToken': data.access_token,
-      'mercadoLivre.refreshToken': data.refresh_token,
-      'mercadoLivre.tokenExpiresAt': new Date(Date.now() + data.expires_in * 1000),
-    },
-  });
-  return data.access_token;
+    const data = (await res.json()) as { access_token: string; refresh_token: string; expires_in: number };
+    await SourceCredentialsModel.findByIdAndUpdate('singleton', {
+      $set: {
+        'mercadoLivre.accessToken': data.access_token,
+        'mercadoLivre.refreshToken': data.refresh_token,
+        'mercadoLivre.tokenExpiresAt': new Date(Date.now() + data.expires_in * 1000),
+      },
+    });
+    return data.access_token;
+  } catch (error) {
+    return null;
+  }
 }
