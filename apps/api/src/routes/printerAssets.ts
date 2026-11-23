@@ -3,10 +3,20 @@ import { z } from 'zod';
 import { PrinterAssetModel } from '../models/PrinterAsset';
 import { AppError } from '../errors/AppError';
 
+const amsTraySlotInput = z.object({
+  slotIndex: z.number().int().min(0).max(3),
+  filamentTypeId: z.string().nullable(),
+});
+
 const printerAssetInput = z.object({
   name: z.string().min(1),
   purchasePriceBRL: z.number().nonnegative(),
   lifespanHours: z.number().positive(),
+  ipAddress: z.string().optional(),
+  accessCode: z.string().optional(),
+  serialNumber: z.string().optional(),
+  mqttEnabled: z.boolean().optional(),
+  amsTraySlots: z.array(amsTraySlotInput).length(4).optional(),
 });
 
 export const printerAssetsRouter = Router();
