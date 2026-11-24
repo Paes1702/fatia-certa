@@ -3,7 +3,7 @@ import { apiFetch } from './client';
 import { SourceName } from './discoveredModels';
 
 export interface SourceProgress {
-  status: 'pending' | 'searching' | 'done' | 'unconfigured' | 'unavailable';
+  status: 'pending' | 'searching' | 'done' | 'unconfigured' | 'unavailable' | 'blocked';
   resultCount?: number;
 }
 

@@ -22,6 +22,7 @@ const statusLabels: Record<SourceProgress['status'], (count?: number) => string>
   done: (count) => `${count ?? 0} resultados`,
   unconfigured: () => 'não configurado',
   unavailable: () => 'indisponível agora',
+  blocked: () => 'bloqueou a busca — tente mais tarde',
 };
 
 function formatScore(value: number | null): string {

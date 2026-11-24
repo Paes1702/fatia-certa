@@ -17,7 +17,13 @@ const discoveredModel = {
   discoveredAt: '2026-11-23T10:00:00.000Z',
 };
 
-function stubFetch(overrides: { onCreateTerm?: (body: unknown) => void; onTrigger?: () => void } = {}) {
+function stubFetch(
+  overrides: {
+    onCreateTerm?: (body: unknown) => void;
+    onTrigger?: () => void;
+    mercadoLivreStatus?: { status: string; resultCount?: number };
+  } = {}
+) {
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
@@ -35,7 +41,7 @@ function stubFetch(overrides: { onCreateTerm?: (body: unknown) => void; onTrigge
           json: async () => ({
             running: false,
             sources: {
-              mercadoLivre: { status: 'done', resultCount: 1 },
+              mercadoLivre: overrides.mercadoLivreStatus ?? { status: 'done', resultCount: 1 },
               etsy: { status: 'unconfigured' },
               thingiverse: { status: 'unconfigured' },
               makerWorld: { status: 'unavailable' },
@@ -76,6 +82,15 @@ describe('DiscoveredModelsPage', () => {
 
     await waitFor(() => expect(screen.getByText('Etsy: não configurado')).toBeInTheDocument());
     expect(screen.getByText('MakerWorld: indisponível agora')).toBeInTheDocument();
+  });
+
+  it('avisa quando o Mercado Livre bloqueou a busca', async () => {
+    stubFetch({ mercadoLivreStatus: { status: 'blocked' } });
+    renderWithClient(<DiscoveredModelsPage />);
+
+    await waitFor(() =>
+      expect(screen.getByText('Mercado Livre: bloqueou a busca — tente mais tarde')).toBeInTheDocument()
+    );
   });
 
   it('dispara a varredura ao clicar em "Buscar agora"', async () => {

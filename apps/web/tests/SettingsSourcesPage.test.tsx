@@ -34,30 +34,24 @@ describe('SettingsSourcesPage', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ etsy: { apiKey: 'etsy-key-1' } })));
   });
 
-  it('mostra o link "Conectar Mercado Livre" apontando pra rota de start do OAuth', async () => {
-    stubFetch();
-    renderWithClient(<SettingsSourcesPage />);
-    await waitFor(() => expect(screen.getByText('Conectar Mercado Livre')).toBeInTheDocument());
-    expect(screen.getByText('Conectar Mercado Livre').closest('a')).toHaveAttribute('href', '/api/auth/mercado-livre/start');
-  });
-
-  it('mostra mensagem de sucesso quando a URL tem ?mercadoLivreConectado=1', async () => {
-    const originalLocation = window.location.href;
-    window.history.pushState({}, '', '/configuracoes?mercadoLivreConectado=1');
-
-    stubFetch();
-    renderWithClient(<SettingsSourcesPage />);
-
-    await waitFor(() => expect(screen.getByText('Mercado Livre conectado com sucesso.')).toBeInTheDocument());
-
-    window.history.pushState({}, '', originalLocation);
-  });
-
-  it('não mostra a mensagem de sucesso do Mercado Livre sem o parâmetro na URL', async () => {
+  it('não pede mais credenciais nem conexão do Mercado Livre (fonte pública)', async () => {
     stubFetch();
     renderWithClient(<SettingsSourcesPage />);
 
     await waitFor(() => expect(screen.getByLabelText('Etsy — API Key')).toBeInTheDocument());
-    expect(screen.queryByText('Mercado Livre conectado com sucesso.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Conectar Mercado Livre/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Client ID/i)).not.toBeInTheDocument();
+  });
+
+  it('salva sem enviar nada de Mercado Livre', async () => {
+    const onSave = vi.fn();
+    stubFetch({ onSave });
+    renderWithClient(<SettingsSourcesPage />);
+
+    await waitFor(() => expect(screen.getByLabelText('Etsy — API Key')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('Salvar'));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0]).not.toHaveProperty('mercadoLivre');
   });
 });

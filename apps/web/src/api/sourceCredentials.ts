@@ -3,13 +3,6 @@ import { apiFetch } from './client';
 
 export interface SourceCredentials {
   _id: string;
-  mercadoLivre?: {
-    clientId?: string;
-    clientSecret?: string;
-    accessToken?: string;
-    refreshToken?: string;
-    tokenExpiresAt?: string;
-  };
   etsy?: { apiKey?: string };
   thingiverse?: { apiToken?: string };
   defaultFilamentTypeId?: string;
