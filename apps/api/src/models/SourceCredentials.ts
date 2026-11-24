@@ -2,13 +2,6 @@ import { Schema, model, Types } from 'mongoose';
 
 const sourceCredentialsSchema = new Schema({
   _id: { type: String, default: 'singleton' },
-  mercadoLivre: {
-    clientId: { type: String },
-    clientSecret: { type: String },
-    accessToken: { type: String },
-    refreshToken: { type: String },
-    tokenExpiresAt: { type: Date },
-  },
   etsy: {
     apiKey: { type: String },
   },

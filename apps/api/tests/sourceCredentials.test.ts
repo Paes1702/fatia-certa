@@ -23,7 +23,24 @@ describe('SourceCredentials', () => {
     const res = await request(app).get('/api/source-credentials');
     expect(res.status).toBe(200);
     expect(res.body._id).toBe('singleton');
-    expect(res.body.mercadoLivre?.clientId).toBeUndefined();
+    expect(res.body.mercadoLivre).toBeUndefined();
+  });
+
+  it('ignora credenciais de Mercado Livre (fonte agora é pública, via scraping)', async () => {
+    const app = getTestApp();
+    const put = await request(app)
+      .put('/api/source-credentials')
+      .send({ mercadoLivre: { clientId: 'x' }, etsy: { apiKey: 'k' } });
+    expect(put.status).toBe(200);
+
+    const res = await request(app).get('/api/source-credentials');
+    expect(res.body.mercadoLivre).toBeUndefined();
+    expect(res.body.etsy.apiKey).toBe('k');
+  });
+
+  it('o fluxo OAuth do Mercado Livre não existe mais', async () => {
+    const res = await request(getTestApp()).get('/api/auth/mercado-livre/start');
+    expect(res.status).toBe(404);
   });
 
   it('atualiza parcialmente as credenciais de uma fonte sem afetar as outras', async () => {

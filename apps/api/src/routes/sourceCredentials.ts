@@ -5,16 +5,6 @@ import { getOrCreateSourceCredentials } from '../services/sourceCredentialsServi
 
 const sourceCredentialsInput = z
   .object({
-    mercadoLivre: z
-      .object({
-        clientId: z.string().optional(),
-        clientSecret: z.string().optional(),
-        accessToken: z.string().optional(),
-        refreshToken: z.string().optional(),
-        tokenExpiresAt: z.coerce.date().optional(),
-      })
-      .partial()
-      .optional(),
     etsy: z.object({ apiKey: z.string().optional() }).partial().optional(),
     thingiverse: z.object({ apiToken: z.string().optional() }).partial().optional(),
     defaultFilamentTypeId: z.string().optional(),
@@ -32,9 +22,6 @@ sourceCredentialsRouter.put('/', async (req, res) => {
   const data = sourceCredentialsInput.parse(req.body);
   await getOrCreateSourceCredentials();
   const update: Record<string, unknown> = {};
-  if (data.mercadoLivre) {
-    for (const [key, value] of Object.entries(data.mercadoLivre)) update[`mercadoLivre.${key}`] = value;
-  }
   if (data.etsy) {
     for (const [key, value] of Object.entries(data.etsy)) update[`etsy.${key}`] = value;
   }
