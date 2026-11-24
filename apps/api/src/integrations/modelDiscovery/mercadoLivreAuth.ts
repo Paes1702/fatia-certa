@@ -9,6 +9,10 @@ function getApiPublicUrl(): string {
   return process.env.API_PUBLIC_URL ?? 'http://localhost:4000';
 }
 
+export function getWebPublicUrl(): string {
+  return process.env.WEB_PUBLIC_URL ?? 'http://localhost:5173';
+}
+
 function getRedirectUri(): string {
   return `${getApiPublicUrl()}/api/auth/mercado-livre/callback`;
 }

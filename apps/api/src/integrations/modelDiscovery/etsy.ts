@@ -27,15 +27,22 @@ export const etsyAdapter: SourceAdapter = {
     if (!res.ok) throw new Error(`Etsy respondeu ${res.status}`);
 
     const data = (await res.json()) as { results?: EtsyListing[] };
-    return (data.results ?? []).map((item): RawListing => ({
-      source: 'etsy',
-      searchTerm: term,
-      sourceUrl: item.url,
-      title: item.title,
-      imageUrl: item.images?.[0]?.url_170x135,
-      observedPrice: item.price ? item.price.amount / item.price.divisor : undefined,
-      observedPriceCurrency: item.price?.currency_code === 'USD' ? 'USD' : undefined,
-      demandSignalRaw: item.num_favorers,
-    }));
+    return (data.results ?? []).map((item): RawListing => {
+      // Etsy listings can be priced in any currency (CAD, EUR, GBP, ...), not just USD. We only
+      // support labeling 'BRL' | 'USD' and don't do currency conversion, so a non-USD price can't
+      // be correctly labeled — omit both the price and its currency rather than showing a bare
+      // number with no (or a wrong) currency tag.
+      const isUsd = item.price?.currency_code === 'USD';
+      return {
+        source: 'etsy',
+        searchTerm: term,
+        sourceUrl: item.url,
+        title: item.title,
+        imageUrl: item.images?.[0]?.url_170x135,
+        observedPrice: isUsd && item.price ? item.price.amount / item.price.divisor : undefined,
+        observedPriceCurrency: isUsd ? 'USD' : undefined,
+        demandSignalRaw: item.num_favorers,
+      };
+    });
   },
 };

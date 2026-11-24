@@ -2,7 +2,13 @@ import { Router } from 'express';
 import { getOrCreateSourceCredentials } from '../services/sourceCredentialsService';
 import { SourceCredentialsModel } from '../models/SourceCredentials';
 import { AppError } from '../errors/AppError';
-import { buildAuthorizationUrl, consumeState, createState, exchangeCodeForTokens } from '../integrations/modelDiscovery/mercadoLivreAuth';
+import {
+  buildAuthorizationUrl,
+  consumeState,
+  createState,
+  exchangeCodeForTokens,
+  getWebPublicUrl,
+} from '../integrations/modelDiscovery/mercadoLivreAuth';
 
 export const mercadoLivreAuthRouter = Router();
 
@@ -37,5 +43,7 @@ mercadoLivreAuthRouter.get('/callback', async (req, res) => {
     },
   });
 
-  res.redirect('/configuracoes?mercadoLivreConectado=1');
+  // Relative redirects resolve against the API's own origin, not the frontend's — the Express
+  // API has no /configuracoes route, so this must be an absolute URL pointing at the web app.
+  res.redirect(`${getWebPublicUrl()}/configuracoes?mercadoLivreConectado=1`);
 });

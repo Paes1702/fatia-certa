@@ -33,7 +33,7 @@ export const mercadoLivreAdapter: SourceAdapter = {
       title: item.title,
       imageUrl: item.thumbnail,
       observedPrice: item.price,
-      observedPriceCurrency: 'BRL',
+      observedPriceCurrency: item.price !== undefined ? 'BRL' : undefined,
       demandSignalRaw: item.sold_quantity,
     }));
   },

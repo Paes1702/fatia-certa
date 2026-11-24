@@ -48,7 +48,15 @@ async function scoreAndPersist(source: string, term: string, rawListings: RawLis
   const cachedUntil = new Date(Date.now() + CACHE_DURATION_MS);
 
   await DiscoveredModelModel.deleteMany({ source, searchTerm: term });
-  if (scored.length === 0) return [];
+  if (scored.length === 0) {
+    // A term that genuinely returns zero listings still needs a cache marker, otherwise the
+    // cache-check below never finds anything for this (source, term) pair and re-scrapes it on
+    // every single run — the worst case for both the 24h caching requirement and politeness
+    // toward the scraped sites. isEmptyMarker docs carry no listing-identifying fields and are
+    // filtered out of GET /api/discovered-models.
+    await DiscoveredModelModel.create({ source, searchTerm: term, isEmptyMarker: true, cachedUntil });
+    return [];
+  }
   return DiscoveredModelModel.insertMany(scored.map((item) => ({ ...item, cachedUntil })));
 }
 
@@ -68,9 +76,14 @@ export async function runDiscovery(): Promise<void> {
 
       updateSourceProgress(adapter.name, { status: 'searching' });
       let totalResults = 0;
+      let anyTermAttempted = false;
+      let anyTermSucceeded = false;
 
-      try {
-        for (const termDoc of terms) {
+      // Each term is guarded independently: a transient failure on one saved search term (e.g. a
+      // rate-limit error) must not stop the remaining terms for this adapter from being attempted.
+      for (const termDoc of terms) {
+        anyTermAttempted = true;
+        try {
           const cachedExists = await DiscoveredModelModel.exists({
             source: adapter.name,
             searchTerm: termDoc.term,
@@ -78,7 +91,14 @@ export async function runDiscovery(): Promise<void> {
           });
 
           if (cachedExists) {
-            totalResults += await DiscoveredModelModel.countDocuments({ source: adapter.name, searchTerm: termDoc.term });
+            // Exclude isEmptyMarker docs from the count — a cached "zero results" term must keep
+            // reporting 0, not 1 (the marker itself), when its cache entry is reused.
+            totalResults += await DiscoveredModelModel.countDocuments({
+              source: adapter.name,
+              searchTerm: termDoc.term,
+              isEmptyMarker: { $ne: true },
+            });
+            anyTermSucceeded = true;
             continue;
           }
 
@@ -86,11 +106,19 @@ export async function runDiscovery(): Promise<void> {
           const rawListings = await adapter.search(termDoc.term);
           const saved = await scoreAndPersist(adapter.name, termDoc.term, rawListings);
           totalResults += saved.length;
+          anyTermSucceeded = true;
+        } catch (err) {
+          // eslint-disable-next-line no-console
+          console.error(`Erro na varredura do termo "${termDoc.term}" na fonte ${adapter.name}:`, err);
         }
+      }
+
+      // No terms attempted at all (nothing saved to search) is a trivial success, same as before
+      // this fix. Otherwise: 'done' if at least one term succeeded (reporting only the successful
+      // terms' counts), 'unavailable' only if every single term failed.
+      if (!anyTermAttempted || anyTermSucceeded) {
         updateSourceProgress(adapter.name, { status: 'done', resultCount: totalResults });
-      } catch (err) {
-        // eslint-disable-next-line no-console
-        console.error(`Erro na varredura da fonte ${adapter.name}:`, err);
+      } else {
         updateSourceProgress(adapter.name, { status: 'unavailable' });
       }
     }

@@ -17,8 +17,15 @@ const discoveredModelSchema = new Schema({
     required: true,
   },
   searchTerm: { type: String, required: true },
-  sourceUrl: { type: String, required: true },
-  title: { type: String, required: true },
+  // sourceUrl/title are not `required` even though every real listing has them: a legitimately
+  // empty search result (zero listings for a source+term) still needs a persisted cache marker
+  // so it isn't re-scraped on every run (see isEmptyMarker below), and that marker has no
+  // listing-identifying fields to set.
+  sourceUrl: { type: String },
+  title: { type: String },
+  // Set only on the synthetic cache-bookkeeping document inserted for a source+term that
+  // genuinely returned zero listings. The list route always filters these out.
+  isEmptyMarker: { type: Boolean, default: false },
   imageUrl: { type: String },
   observedPrice: { type: Number },
   observedPriceCurrency: { type: String, enum: ['BRL', 'USD'] },
@@ -28,6 +35,7 @@ const discoveredModelSchema = new Schema({
   fitsA1Volume: { type: Boolean, default: null },
   scoreComponents: { type: scoreComponentsSchema, default: () => ({}) },
   compositeScore: { type: Number, default: null },
+  marginEstimateBRL: { type: Number, default: null },
   isPartialScore: { type: Boolean, default: true },
   discoveredAt: { type: Date, default: Date.now },
   cachedUntil: { type: Date, required: true },

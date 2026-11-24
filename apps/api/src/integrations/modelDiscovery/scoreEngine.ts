@@ -12,6 +12,13 @@ function computeDemandPercentiles(listings: ListingForScoring[]): (number | null
   const sorted = [...withSignal].sort((a, b) => a.value - b.value);
   const result: (number | null)[] = listings.map(() => null);
 
+  // Fewer than 3 listings with a defined demandSignalRaw isn't enough to meaningfully rank —
+  // assigning a percentile (e.g. 100 for a lone listing, or 0/100 for two) would fabricate
+  // differentiation the data doesn't support. Leave demand as null (N/D) in that case.
+  if (sorted.length < 3) {
+    return result;
+  }
+
   // Group by equal values and assign average-rank percentiles (tie-aware)
   let i = 0;
   while (i < sorted.length) {
@@ -26,7 +33,7 @@ function computeDemandPercentiles(listings: ListingForScoring[]): (number | null
 
     // Compute average rank for this group
     const avgRank = (groupStart + groupEnd) / 2;
-    const percentile = sorted.length === 1 ? 100 : (avgRank / (sorted.length - 1)) * 100;
+    const percentile = (avgRank / (sorted.length - 1)) * 100;
 
     // Assign the same percentile to all members of the group
     for (let j = groupStart; j <= groupEnd; j++) {
