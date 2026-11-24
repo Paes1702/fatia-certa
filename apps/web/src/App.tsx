@@ -5,6 +5,7 @@ import ManutencaoPage from './pages/ManutencaoPage';
 import ChannelsPage from './pages/ChannelsPage';
 import PrintableModelsPage from './pages/PrintableModelsPage';
 import PrintJobsPage from './pages/PrintJobsPage';
+import DiscoveredModelsPage from './pages/DiscoveredModelsPage';
 import PricingQuotePage from './pages/PricingQuotePage';
 import SettingsPage from './pages/SettingsPage';
 import ReservesPage from './pages/ReservesPage';
@@ -22,6 +23,7 @@ export default function App() {
           <Route path="/canais" element={<ChannelsPage />} />
           <Route path="/modelos" element={<PrintableModelsPage />} />
           <Route path="/impressoes" element={<PrintJobsPage />} />
+          <Route path="/modelos-descobertos" element={<DiscoveredModelsPage />} />
           <Route path="/configuracoes" element={<SettingsPage />} />
           <Route path="/reservas" element={<ReservesPage />} />
           <Route path="/vendas" element={<SalesHistoryPage />} />
