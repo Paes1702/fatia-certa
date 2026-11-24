@@ -1,7 +1,7 @@
 import { SourceName } from './types';
 
 export interface SourceProgress {
-  status: 'pending' | 'searching' | 'done' | 'unconfigured' | 'unavailable';
+  status: 'pending' | 'searching' | 'done' | 'unconfigured' | 'unavailable' | 'blocked';
   resultCount?: number;
 }
 

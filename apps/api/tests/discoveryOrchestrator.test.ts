@@ -3,13 +3,21 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import { setupTestDb, teardownTestDb } from './helpers/testApp';
 import { SearchTermModel } from '../src/models/SearchTerm';
 import { DiscoveredModelModel } from '../src/models/DiscoveredModel';
-import { getDiscoveryProgress, runDiscovery } from '../src/integrations/modelDiscovery/orchestrator';
+import {
+  __resetBlockCooldownsForTests,
+  getDiscoveryProgress,
+  runDiscovery,
+} from '../src/integrations/modelDiscovery/orchestrator';
+import { SourceBlockedError } from '../src/integrations/modelDiscovery/types';
 
 jest.mock('../src/integrations/modelDiscovery/mercadoLivre', () => ({
   mercadoLivreAdapter: {
     name: 'mercadoLivre',
     isConfigured: jest.fn().mockResolvedValue(false),
     search: jest.fn(),
+    startSession: jest.fn().mockResolvedValue(undefined),
+    endSession: jest.fn().mockResolvedValue(undefined),
+    delayBeforeSearchMs: jest.fn().mockReturnValue(0),
   },
 }));
 jest.mock('../src/integrations/modelDiscovery/etsy', () => ({
@@ -177,5 +185,101 @@ describe('runDiscovery', () => {
     expect(makerWorldAdapter.search).not.toHaveBeenCalled();
     expect(getDiscoveryProgress().sources.makerWorld.status).toBe('done');
     expect(getDiscoveryProgress().sources.makerWorld.resultCount).toBe(0);
+  });
+});
+
+describe('runDiscovery — bloqueio de fonte (Mercado Livre)', () => {
+  type MlMock = {
+    isConfigured: jest.Mock;
+    search: jest.Mock;
+    startSession: jest.Mock;
+    endSession: jest.Mock;
+    delayBeforeSearchMs: jest.Mock;
+  };
+  const { mercadoLivreAdapter: ml } = jest.requireMock('../src/integrations/modelDiscovery/mercadoLivre') as {
+    mercadoLivreAdapter: MlMock;
+  };
+
+  function mlListing(term: string) {
+    return { source: 'mercadoLivre', searchTerm: term, sourceUrl: `https://produto.mercadolivre.com.br/MLB-1${term.length}`, title: `Item ${term}` };
+  }
+
+  beforeEach(() => {
+    ml.isConfigured.mockResolvedValue(true);
+    ml.search.mockReset();
+    ml.startSession.mockReset().mockResolvedValue(undefined);
+    ml.endSession.mockReset().mockResolvedValue(undefined);
+    ml.delayBeforeSearchMs.mockReset().mockReturnValue(0);
+  });
+
+  afterEach(() => {
+    ml.isConfigured.mockResolvedValue(false);
+    __resetBlockCooldownsForTests();
+    jest.restoreAllMocks();
+  });
+
+  it('para a fonte no primeiro bloqueio, mantém os termos anteriores e marca blocked', async () => {
+    await SearchTermModel.create({ term: 'termo-um' });
+    await SearchTermModel.create({ term: 'termo-dois' });
+    await SearchTermModel.create({ term: 'termo-tres' });
+    ml.search
+      .mockResolvedValueOnce([mlListing('termo-um')])
+      .mockRejectedValueOnce(new SourceBlockedError('mercadoLivre', 'x'));
+
+    await runDiscovery();
+
+    const progress = getDiscoveryProgress();
+    expect(ml.search).toHaveBeenCalledTimes(2);
+    expect(progress.sources.mercadoLivre.status).toBe('blocked');
+    expect(await DiscoveredModelModel.countDocuments({ source: 'mercadoLivre', searchTerm: 'termo-um' })).toBeGreaterThan(0);
+    expect(ml.endSession).toHaveBeenCalledTimes(1);
+    expect(progress.sources.etsy.status).toBe('done');
+    expect(progress.sources.makerWorld.status).toBe('done');
+  });
+
+  it('não tenta o Mercado Livre de novo durante a pausa de 6h', async () => {
+    await SearchTermModel.create({ term: 'termo-um' });
+    ml.search.mockRejectedValue(new SourceBlockedError('mercadoLivre', 'x'));
+
+    await runDiscovery();
+    expect(ml.search).toHaveBeenCalledTimes(1);
+    expect(ml.startSession).toHaveBeenCalledTimes(1);
+
+    await runDiscovery();
+    expect(ml.search).toHaveBeenCalledTimes(1);
+    expect(ml.startSession).toHaveBeenCalledTimes(1);
+    expect(getDiscoveryProgress().sources.mercadoLivre.status).toBe('blocked');
+
+    const realNow = Date.now();
+    jest.spyOn(Date, 'now').mockReturnValue(realNow + 6 * 60 * 60 * 1000 + 1);
+    ml.search.mockResolvedValue([mlListing('termo-um')]);
+
+    await runDiscovery();
+    expect(ml.search).toHaveBeenCalledTimes(2);
+    expect(getDiscoveryProgress().sources.mercadoLivre.status).toBe('done');
+  });
+
+  it('startSession que falha marca unavailable e segue para as outras fontes', async () => {
+    await SearchTermModel.create({ term: 'termo-um' });
+    ml.startSession.mockRejectedValue(new Error('Executable doesn\'t exist'));
+
+    await runDiscovery();
+
+    const progress = getDiscoveryProgress();
+    expect(progress.running).toBe(false);
+    expect(progress.sources.mercadoLivre.status).toBe('unavailable');
+    expect(ml.search).not.toHaveBeenCalled();
+    expect(progress.sources.etsy.status).toBe('done');
+  });
+
+  it('usa delayBeforeSearchMs do adapter quando existe', async () => {
+    await SearchTermModel.create({ term: 'termo-um' });
+    await SearchTermModel.create({ term: 'termo-dois' });
+    ml.search.mockResolvedValue([]);
+
+    await runDiscovery();
+
+    expect(ml.delayBeforeSearchMs).toHaveBeenCalledTimes(2);
+    expect(getDiscoveryProgress().sources.mercadoLivre.status).toBe('done');
   });
 });
