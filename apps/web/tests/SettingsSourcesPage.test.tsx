@@ -40,4 +40,24 @@ describe('SettingsSourcesPage', () => {
     await waitFor(() => expect(screen.getByText('Conectar Mercado Livre')).toBeInTheDocument());
     expect(screen.getByText('Conectar Mercado Livre').closest('a')).toHaveAttribute('href', '/api/auth/mercado-livre/start');
   });
+
+  it('mostra mensagem de sucesso quando a URL tem ?mercadoLivreConectado=1', async () => {
+    const originalLocation = window.location.href;
+    window.history.pushState({}, '', '/configuracoes?mercadoLivreConectado=1');
+
+    stubFetch();
+    renderWithClient(<SettingsSourcesPage />);
+
+    await waitFor(() => expect(screen.getByText('Mercado Livre conectado com sucesso.')).toBeInTheDocument());
+
+    window.history.pushState({}, '', originalLocation);
+  });
+
+  it('não mostra a mensagem de sucesso do Mercado Livre sem o parâmetro na URL', async () => {
+    stubFetch();
+    renderWithClient(<SettingsSourcesPage />);
+
+    await waitFor(() => expect(screen.getByLabelText('Etsy — API Key')).toBeInTheDocument());
+    expect(screen.queryByText('Mercado Livre conectado com sucesso.')).not.toBeInTheDocument();
+  });
 });
