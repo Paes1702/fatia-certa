@@ -50,4 +50,10 @@ export interface SourceAdapter {
   name: SourceName;
   isConfigured(): Promise<boolean>;
   search(term: string): Promise<RawListing[]>;
+  /** Chamado pelo orquestrador antes do primeiro termo da varredura (ex.: abrir um navegador). */
+  startSession?(): Promise<void>;
+  /** Chamado sempre ao fim da varredura da fonte, mesmo após erro. Deve ser idempotente. */
+  endSession?(): Promise<void>;
+  /** Pausa antes de cada busca não-cacheada; sem isso o orquestrador usa o padrão global. */
+  delayBeforeSearchMs?(): number;
 }

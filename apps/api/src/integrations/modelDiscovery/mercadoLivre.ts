@@ -1,40 +1,50 @@
 import { SourceAdapter, RawListing } from './types';
-import { ensureFreshAccessToken } from './mercadoLivreAuth';
+import { openMercadoLivreSession, MercadoLivreSession } from './mercadoLivreBrowser';
+import { parseMercadoLivreSearch } from './mercadoLivreParser';
 
-interface MercadoLivreSearchResult {
-  permalink: string;
-  title: string;
-  thumbnail?: string;
-  price?: number;
-  sold_quantity?: number;
+const MIN_DELAY_MS = 4000;
+const MAX_DELAY_MS = 9000;
+
+let activeSession: MercadoLivreSession | null = null;
+
+async function searchWith(session: MercadoLivreSession, term: string): Promise<RawListing[]> {
+  const { html, finalUrl } = await session.fetchSearchPage(term);
+  return parseMercadoLivreSearch(html, finalUrl, term);
 }
 
+/**
+ * Mercado Livre via scraping da busca pública (a API oficial só enxerga a própria loja do vendedor).
+ * Fonte pública: sem credencial, sem login. Um bloqueio vira SourceBlockedError para o orquestrador.
+ */
 export const mercadoLivreAdapter: SourceAdapter = {
   name: 'mercadoLivre',
 
   async isConfigured() {
-    const token = await ensureFreshAccessToken();
-    return token !== null;
+    return true;
+  },
+
+  async startSession() {
+    if (!activeSession) activeSession = await openMercadoLivreSession();
+  },
+
+  async endSession() {
+    const session = activeSession;
+    activeSession = null;
+    if (session) await session.close();
+  },
+
+  delayBeforeSearchMs() {
+    return MIN_DELAY_MS + Math.floor(Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS + 1));
   },
 
   async search(term: string): Promise<RawListing[]> {
-    const token = await ensureFreshAccessToken();
-    if (!token) throw new Error('Mercado Livre não configurado ou token inválido');
+    if (activeSession) return searchWith(activeSession, term);
 
-    const url = `https://api.mercadolibre.com/sites/MLB/search?q=${encodeURIComponent(term)}`;
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-    if (!res.ok) throw new Error(`Mercado Livre respondeu ${res.status}`);
-
-    const data = (await res.json()) as { results?: MercadoLivreSearchResult[] };
-    return (data.results ?? []).map((item): RawListing => ({
-      source: 'mercadoLivre',
-      searchTerm: term,
-      sourceUrl: item.permalink,
-      title: item.title,
-      imageUrl: item.thumbnail,
-      observedPrice: item.price,
-      observedPriceCurrency: item.price !== undefined ? 'BRL' : undefined,
-      demandSignalRaw: item.sold_quantity,
-    }));
+    const oneOff = await openMercadoLivreSession();
+    try {
+      return await searchWith(oneOff, term);
+    } finally {
+      await oneOff.close();
+    }
   },
 };
