@@ -11,6 +11,21 @@ function parsePrintTimeToMinutes(text: string): number | undefined {
   return hours * 60 + minutes;
 }
 
+// Verifica se a página foi renderizada com sucesso — aceita tanto "achou cartões de
+// resultado" quanto "renderizou um estado de 'sem resultados' explícito", para não
+// confundir uma busca legitimamente vazia com uma falha de carregamento/bloqueio.
+// O texto exato do estado vazio é um palpite best-effort, mesma categoria de incerteza
+// dos seletores CSS em si — ainda não validado contra o site real.
+export function looksLikeRenderedSearchPage(html: string): boolean {
+  const lower = html.toLowerCase();
+  return (
+    html.includes('print-card') ||
+    lower.includes('no results') ||
+    lower.includes('no models found') ||
+    lower.includes('nenhum resultado')
+  );
+}
+
 export const printablesAdapter: SourceAdapter = {
   name: 'printables',
 
@@ -20,7 +35,7 @@ export const printablesAdapter: SourceAdapter = {
 
   async search(term: string): Promise<RawListing[]> {
     const url = `https://www.printables.com/search/models?q=${encodeURIComponent(term)}`;
-    const html = await fetchHtml(url, (h) => h.includes('print-card'));
+    const html = await fetchHtml(url, looksLikeRenderedSearchPage);
 
     const $ = cheerio.load(html);
     const listings: RawListing[] = [];
