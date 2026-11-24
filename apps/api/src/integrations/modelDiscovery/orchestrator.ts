@@ -56,43 +56,45 @@ export async function runDiscovery(): Promise<void> {
   if (getDiscoveryProgress().running) return;
   resetDiscoveryProgress();
 
-  const terms = await SearchTermModel.find();
+  try {
+    const terms = await SearchTermModel.find();
 
-  for (const adapter of ADAPTERS) {
-    const configured = await adapter.isConfigured();
-    if (!configured) {
-      updateSourceProgress(adapter.name, { status: 'unconfigured' });
-      continue;
-    }
-
-    updateSourceProgress(adapter.name, { status: 'searching' });
-    let totalResults = 0;
-
-    try {
-      for (const termDoc of terms) {
-        const cachedExists = await DiscoveredModelModel.exists({
-          source: adapter.name,
-          searchTerm: termDoc.term,
-          cachedUntil: { $gt: new Date() },
-        });
-
-        if (cachedExists) {
-          totalResults += await DiscoveredModelModel.countDocuments({ source: adapter.name, searchTerm: termDoc.term });
-          continue;
-        }
-
-        await sleep(RATE_LIMIT_MS);
-        const rawListings = await adapter.search(termDoc.term);
-        const saved = await scoreAndPersist(adapter.name, termDoc.term, rawListings);
-        totalResults += saved.length;
+    for (const adapter of ADAPTERS) {
+      const configured = await adapter.isConfigured();
+      if (!configured) {
+        updateSourceProgress(adapter.name, { status: 'unconfigured' });
+        continue;
       }
-      updateSourceProgress(adapter.name, { status: 'done', resultCount: totalResults });
-    } catch (err) {
-      // eslint-disable-next-line no-console
-      console.error(`Erro na varredura da fonte ${adapter.name}:`, err);
-      updateSourceProgress(adapter.name, { status: 'unavailable' });
-    }
-  }
 
-  setDiscoveryProgress({ ...getDiscoveryProgress(), running: false });
+      updateSourceProgress(adapter.name, { status: 'searching' });
+      let totalResults = 0;
+
+      try {
+        for (const termDoc of terms) {
+          const cachedExists = await DiscoveredModelModel.exists({
+            source: adapter.name,
+            searchTerm: termDoc.term,
+            cachedUntil: { $gt: new Date() },
+          });
+
+          if (cachedExists) {
+            totalResults += await DiscoveredModelModel.countDocuments({ source: adapter.name, searchTerm: termDoc.term });
+            continue;
+          }
+
+          await sleep(RATE_LIMIT_MS);
+          const rawListings = await adapter.search(termDoc.term);
+          const saved = await scoreAndPersist(adapter.name, termDoc.term, rawListings);
+          totalResults += saved.length;
+        }
+        updateSourceProgress(adapter.name, { status: 'done', resultCount: totalResults });
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error(`Erro na varredura da fonte ${adapter.name}:`, err);
+        updateSourceProgress(adapter.name, { status: 'unavailable' });
+      }
+    }
+  } finally {
+    setDiscoveryProgress({ ...getDiscoveryProgress(), running: false });
+  }
 }

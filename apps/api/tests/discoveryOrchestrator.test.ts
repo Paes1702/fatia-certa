@@ -93,4 +93,31 @@ describe('runDiscovery', () => {
     expect(saved).toHaveLength(1);
     expect(saved[0].title).toBe('Vaso em cache');
   });
+
+  it('reseta running para false mesmo quando SearchTermModel.find() lança um erro, e permite uma nova tentativa real depois', async () => {
+    const findSpy = jest.spyOn(SearchTermModel, 'find').mockRejectedValueOnce(new Error('erro transitório de banco'));
+
+    // A promise retornada por runDiscovery ainda rejeita (comportamento preservado: a rota
+    // já trata isso com .catch()) — mas o `finally` interno DEVE garantir que running volte a false.
+    await expect(runDiscovery()).rejects.toThrow('erro transitório de banco');
+
+    expect(getDiscoveryProgress().running).toBe(false);
+
+    findSpy.mockRestore();
+
+    const { etsyAdapter } = jest.requireMock('../src/integrations/modelDiscovery/etsy') as {
+      etsyAdapter: { isConfigured: jest.Mock };
+    };
+    etsyAdapter.isConfigured.mockClear();
+
+    await SearchTermModel.create({ term: 'vaso' });
+
+    // Prova que o guard de reentrância se autocurou: uma segunda chamada deve de fato
+    // tentar rodar de novo (chamando isConfigured de um adaptador), e não retornar
+    // silenciosamente por achar que ainda está `running`.
+    await runDiscovery();
+
+    expect(etsyAdapter.isConfigured).toHaveBeenCalled();
+    expect(getDiscoveryProgress().running).toBe(false);
+  });
 });
