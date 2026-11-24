@@ -11,6 +11,26 @@ function parsePrintTimeToMinutes(text: string): number | undefined {
   return hours * 60 + minutes;
 }
 
+// Melhor-esforço para distinguir "0 resultados legítimo" de "página falhou ao
+// carregar/renderizar": fetchHtml trata o retorno `false` deste predicado (tanto
+// no fetch simples quanto após o fallback headless) como "fonte indisponível" e
+// lança um erro. Se usássemos apenas `.model-card` como esse predicado, uma busca
+// real sem nenhum resultado (que não renderiza nenhum `.model-card`) seria
+// erroneamente classificada como "fonte indisponível". Por isso aceitamos também
+// indicadores plausíveis de estado vazio ("no results", "no models found",
+// "nenhum resultado"). Assim como os seletores `.model-card__*`, esses textos de
+// estado vazio são um palpite razoável e NÃO foram confirmados contra o HTML real
+// do MakerWorld — devem ser validados/ajustados por quem tiver acesso ao site.
+export function looksLikeRenderedSearchPage(html: string): boolean {
+  const lower = html.toLowerCase();
+  return (
+    html.includes('model-card') ||
+    lower.includes('no results') ||
+    lower.includes('no models found') ||
+    lower.includes('nenhum resultado')
+  );
+}
+
 export const makerWorldAdapter: SourceAdapter = {
   name: 'makerWorld',
 
@@ -20,7 +40,7 @@ export const makerWorldAdapter: SourceAdapter = {
 
   async search(term: string): Promise<RawListing[]> {
     const url = `https://makerworld.com/en/search/models?keyword=${encodeURIComponent(term)}`;
-    const html = await fetchHtml(url, (h) => h.includes('model-card'));
+    const html = await fetchHtml(url, looksLikeRenderedSearchPage);
 
     const $ = cheerio.load(html);
     const listings: RawListing[] = [];
