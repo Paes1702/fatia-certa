@@ -18,10 +18,10 @@ export default function SettingsSourcesPage() {
   function handleSave() {
     updateMutation.mutate(
       {
-        mercadoLivre: { clientId: form.mercadoLivre?.clientId, clientSecret: form.mercadoLivre?.clientSecret },
-        etsy: { apiKey: form.etsy?.apiKey },
-        thingiverse: { apiToken: form.thingiverse?.apiToken },
-        defaultFilamentTypeId: form.defaultFilamentTypeId,
+        mercadoLivre: { clientId: form!.mercadoLivre?.clientId, clientSecret: form!.mercadoLivre?.clientSecret },
+        etsy: { apiKey: form!.etsy?.apiKey },
+        thingiverse: { apiToken: form!.thingiverse?.apiToken },
+        defaultFilamentTypeId: form!.defaultFilamentTypeId,
       },
       {
         onSuccess: () => setMessage('Configuração salva.'),
