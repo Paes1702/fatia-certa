@@ -3,6 +3,15 @@ import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { getTestApp, setupTestDb, teardownTestDb } from './helpers/testApp';
 
+// This route test must never trigger a real runDiscovery() call — unmocked, it would make real
+// HTTP requests against live sources (and potentially launch a real headless Chromium) the
+// moment any SearchTermModel document exists in the test database. It only passed "by accident"
+// before this mock because the database happened to be empty in every test here.
+jest.mock('../src/integrations/modelDiscovery/orchestrator', () => ({
+  runDiscovery: jest.fn().mockResolvedValue(undefined),
+  getDiscoveryProgress: jest.fn().mockReturnValue({ running: false, sources: {} }),
+}));
+
 let mongod: MongoMemoryServer;
 
 beforeAll(async () => {

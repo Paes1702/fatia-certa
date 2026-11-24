@@ -64,4 +64,25 @@ describe('etsyAdapter', () => {
   it('search() lança erro quando não configurado', async () => {
     await expect(etsyAdapter.search('termo')).rejects.toThrow();
   });
+
+  it('search() omite observedPrice e observedPriceCurrency quando a moeda não é USD (ex.: CAD)', async () => {
+    await SourceCredentialsModel.create({ _id: 'singleton', etsy: { apiKey: 'etsy-key' } });
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        results: [
+          {
+            url: 'https://www.etsy.com/listing/2',
+            title: 'Desk organizer CAD',
+            price: { amount: 1200, divisor: 100, currency_code: 'CAD' },
+            num_favorers: 5,
+          },
+        ],
+      }),
+    } as Response);
+
+    const [result] = await etsyAdapter.search('desk organizer');
+    expect(result.observedPrice).toBeUndefined();
+    expect(result.observedPriceCurrency).toBeUndefined();
+  });
 });

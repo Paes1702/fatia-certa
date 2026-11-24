@@ -120,4 +120,62 @@ describe('runDiscovery', () => {
     expect(etsyAdapter.isConfigured).toHaveBeenCalled();
     expect(getDiscoveryProgress().running).toBe(false);
   });
+
+  it('isola a falha de UM termo sem abortar os demais termos da mesma fonte', async () => {
+    await SearchTermModel.create({ term: 'termo-que-falha' });
+    await SearchTermModel.create({ term: 'termo-que-funciona' });
+
+    const { etsyAdapter } = jest.requireMock('../src/integrations/modelDiscovery/etsy') as {
+      etsyAdapter: { search: jest.Mock };
+    };
+    etsyAdapter.search.mockClear();
+    etsyAdapter.search
+      .mockRejectedValueOnce(new Error('rate limit transitório'))
+      .mockResolvedValueOnce([
+        { source: 'etsy', searchTerm: 'termo-que-funciona', sourceUrl: 'https://etsy.com/2', title: 'Funcionou', demandSignalRaw: 5 },
+      ]);
+
+    await runDiscovery();
+
+    const progress = getDiscoveryProgress();
+    // Antes da correção, a falha no primeiro termo marcaria a fonte inteira como 'unavailable' e
+    // o segundo termo nunca seria tentado (search só seria chamado 1x, não 2x).
+    expect(etsyAdapter.search).toHaveBeenCalledTimes(2);
+    expect(progress.sources.etsy.status).toBe('done');
+    expect(progress.sources.etsy.resultCount).toBe(1);
+
+    const saved = await DiscoveredModelModel.find({ source: 'etsy', searchTerm: 'termo-que-funciona' });
+    expect(saved).toHaveLength(1);
+    expect(saved[0].title).toBe('Funcionou');
+
+    const savedFailedTerm = await DiscoveredModelModel.find({ source: 'etsy', searchTerm: 'termo-que-falha' });
+    expect(savedFailedTerm).toHaveLength(0);
+  });
+
+  it('cacheia um resultado legitimamente vazio (0 listagens) em vez de rebuscar a cada execução', async () => {
+    await SearchTermModel.create({ term: 'termo-sem-resultados' });
+
+    const { makerWorldAdapter } = jest.requireMock('../src/integrations/modelDiscovery/makerWorld') as {
+      makerWorldAdapter: { search: jest.Mock };
+    };
+    makerWorldAdapter.search.mockClear();
+
+    await runDiscovery();
+    expect(makerWorldAdapter.search).toHaveBeenCalledTimes(1);
+    expect(getDiscoveryProgress().sources.makerWorld.resultCount).toBe(0);
+
+    const marker = await DiscoveredModelModel.findOne({ source: 'makerWorld', searchTerm: 'termo-sem-resultados' });
+    expect(marker).not.toBeNull();
+    expect(marker?.get('isEmptyMarker')).toBe(true);
+
+    makerWorldAdapter.search.mockClear();
+
+    // Antes da correção, a ausência de qualquer marcador de cache faria essa segunda execução
+    // rebuscar a fonte makerWorld para o mesmo termo de novo.
+    await runDiscovery();
+
+    expect(makerWorldAdapter.search).not.toHaveBeenCalled();
+    expect(getDiscoveryProgress().sources.makerWorld.status).toBe('done');
+    expect(getDiscoveryProgress().sources.makerWorld.resultCount).toBe(0);
+  });
 });

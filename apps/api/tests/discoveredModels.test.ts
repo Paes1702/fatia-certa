@@ -52,4 +52,21 @@ describe('GET /api/discovered-models', () => {
     expect(res.body).toHaveLength(1);
     expect(res.body[0].source).toBe('etsy');
   });
+
+  it('nunca retorna documentos marcadores de cache vazio (isEmptyMarker)', async () => {
+    await DiscoveredModelModel.create([
+      makeDoc({ compositeScore: 90 }),
+      {
+        source: 'makerWorld',
+        searchTerm: 'termo-sem-resultados',
+        isEmptyMarker: true,
+        cachedUntil: new Date(Date.now() + 1000 * 60 * 60 * 24),
+      },
+    ]);
+    const app = getTestApp();
+    const res = await request(app).get('/api/discovered-models');
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(1);
+    expect(res.body.every((d: { isEmptyMarker?: boolean }) => !d.isEmptyMarker)).toBe(true);
+  });
 });

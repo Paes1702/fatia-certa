@@ -82,4 +82,26 @@ describe('mercadoLivreAdapter', () => {
     jest.spyOn(global, 'fetch').mockResolvedValue({ ok: false, status: 500 } as Response);
     await expect(mercadoLivreAdapter.search('termo')).rejects.toThrow();
   });
+
+  it('search() não define observedPriceCurrency quando o item não tem price', async () => {
+    await SourceCredentialsModel.create({
+      _id: 'singleton',
+      mercadoLivre: {
+        clientId: 'c', clientSecret: 's', accessToken: 'token-1', refreshToken: 'r',
+        tokenExpiresAt: new Date(Date.now() + 1000 * 60 * 60),
+      },
+    });
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        results: [
+          { permalink: 'https://produto.mercadolivre.com.br/2', title: 'Sem preço', sold_quantity: 3 },
+        ],
+      }),
+    } as Response);
+
+    const [result] = await mercadoLivreAdapter.search('termo');
+    expect(result.observedPrice).toBeUndefined();
+    expect(result.observedPriceCurrency).toBeUndefined();
+  });
 });
