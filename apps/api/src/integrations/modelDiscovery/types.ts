@@ -32,6 +32,20 @@ export interface ScoredListing extends ListingForScoring {
   isPartialScore: boolean;
 }
 
+/**
+ * A fonte respondeu com uma tela de bloqueio (login forçado, captcha, página de erro falsa) em vez
+ * de resultados. Diferente de uma falha transitória: o orquestrador para de consultar a fonte.
+ */
+export class SourceBlockedError extends Error {
+  readonly source: SourceName;
+
+  constructor(source: SourceName, reason: string) {
+    super(`${source} bloqueou a busca: ${reason}`);
+    this.name = 'SourceBlockedError';
+    this.source = source;
+  }
+}
+
 export interface SourceAdapter {
   name: SourceName;
   isConfigured(): Promise<boolean>;
