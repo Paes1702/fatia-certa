@@ -2,10 +2,13 @@ import { ReactNode, useState } from 'react';
 
 interface TabsProps {
   tabs: { label: string; content: ReactNode }[];
+  /** When set and matching one of the tab labels, the tabs start on that tab instead of index 0. */
+  initialTabLabel?: string;
 }
 
-export function Tabs({ tabs }: TabsProps) {
-  const [active, setActive] = useState(0);
+export function Tabs({ tabs, initialTabLabel }: TabsProps) {
+  const initialIndex = initialTabLabel ? tabs.findIndex((tab) => tab.label === initialTabLabel) : -1;
+  const [active, setActive] = useState(initialIndex >= 0 ? initialIndex : 0);
   return (
     <div>
       <div className="flex border-b mb-4">

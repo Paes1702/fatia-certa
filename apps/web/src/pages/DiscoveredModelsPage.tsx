@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   useSearchTerms,
   useCreateSearchTerm,
   useDeleteSearchTerm,
 } from '../api/searchTerms';
 import { useDiscoveredModels, DiscoveredModel, SourceName } from '../api/discoveredModels';
-import { useDiscoveryStatus, useTriggerDiscoverySearch, SourceProgress } from '../api/discovery';
+import { useDiscoveryStatus, useTriggerDiscoverySearch, SourceProgress, DiscoveryProgress } from '../api/discovery';
 
 const sourceLabels: Record<SourceName, string> = {
   mercadoLivre: 'Mercado Livre',
@@ -71,8 +72,7 @@ function SearchTermsPanel() {
   );
 }
 
-function SourcesProgressPanel() {
-  const { data: status } = useDiscoveryStatus({ pollWhileRunning: true });
+function SourcesProgressPanel({ status }: { status: DiscoveryProgress | undefined }) {
   const triggerMutation = useTriggerDiscoverySearch();
 
   const sourceNames: SourceName[] = ['mercadoLivre', 'etsy', 'thingiverse', 'makerWorld', 'printables'];
@@ -131,6 +131,10 @@ function ResultsTable() {
           className="rounded border p-2 text-sm"
         />
       </div>
+      <p className="text-xs text-gray-500 mb-2">
+        Os componentes &quot;Encaixe A1&quot; e &quot;Margem&quot; ainda não são calculados nesta versão — nenhuma
+        fonte disponibiliza peso ou dimensões do modelo na busca.
+      </p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm border-collapse">
           <thead>
@@ -139,6 +143,7 @@ function ResultsTable() {
               <th className="p-2">Fonte</th>
               <th className="p-2">Preço</th>
               <th className="p-2">Demanda</th>
+              <th className="p-2">Sinal bruto</th>
               <th className="p-2">Throughput</th>
               <th className="p-2">Encaixe A1</th>
               <th className="p-2">Margem</th>
@@ -155,9 +160,12 @@ function ResultsTable() {
                 </td>
                 <td className="p-2">{sourceLabels[item.source]}</td>
                 <td className="p-2">
-                  {item.observedPrice !== undefined ? `${item.observedPriceCurrency} ${item.observedPrice.toFixed(2)}` : 'N/D'}
+                  {item.observedPrice !== undefined && item.observedPriceCurrency !== undefined
+                    ? `${item.observedPriceCurrency} ${item.observedPrice.toFixed(2)}`
+                    : 'N/D'}
                 </td>
                 <td className="p-2">{formatScore(item.scoreComponents.demand)}</td>
+                <td className="p-2">{item.demandSignalRaw !== undefined ? item.demandSignalRaw : 'N/D'}</td>
                 <td className="p-2">{formatScore(item.scoreComponents.throughput)}</td>
                 <td className="p-2">{formatScore(item.scoreComponents.volumeFit)}</td>
                 <td className="p-2">{formatScore(item.scoreComponents.margin)}</td>
@@ -175,11 +183,26 @@ function ResultsTable() {
 }
 
 export default function DiscoveredModelsPage() {
+  const queryClient = useQueryClient();
+  // `knownRunning` starts undefined (unknown) so we keep polling until the first status response
+  // arrives, then only keep polling while the discovery run is actually in progress.
+  const [knownRunning, setKnownRunning] = useState<boolean | undefined>(undefined);
+  const { data: status } = useDiscoveryStatus({ pollWhileRunning: knownRunning ?? true });
+  const previousRunningRef = useRef<boolean | undefined>(undefined);
+
+  useEffect(() => {
+    if (previousRunningRef.current === true && status?.running === false) {
+      queryClient.invalidateQueries({ queryKey: ['discoveredModels'] });
+    }
+    previousRunningRef.current = status?.running;
+    setKnownRunning(status?.running);
+  }, [status?.running, queryClient]);
+
   return (
     <div className="p-4">
       <h2 className="text-lg font-semibold mb-4">Modelos Descobertos</h2>
       <SearchTermsPanel />
-      <SourcesProgressPanel />
+      <SourcesProgressPanel status={status} />
       <ResultsTable />
     </div>
   );

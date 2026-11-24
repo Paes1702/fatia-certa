@@ -25,6 +25,7 @@ export interface DiscoveredModel {
   fitsA1Volume?: boolean | null;
   scoreComponents: ScoreComponents;
   compositeScore: number | null;
+  marginEstimateBRL?: number | null;
   isPartialScore: boolean;
   discoveredAt: string;
 }
