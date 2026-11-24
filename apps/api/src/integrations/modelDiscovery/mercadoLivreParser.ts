@@ -167,7 +167,12 @@ export function parseMercadoLivreSearch(html: string, finalUrl: string, term: st
   }
 
   const state = extractState(html);
-  if (state) return listingsFromState(state, term);
+  if (state) {
+    const stateListings = listingsFromState(state, term);
+    // Estado com results mas nada aproveitável = o ML mudou o formato do estado; tenta o DOM em
+    // vez de registrar "0 resultados" por 24h.
+    if (stateListings.length > 0 || state.results.length === 0) return stateListings;
+  }
 
   const domListings = listingsFromDom(html, term);
   if (domListings.length > 0) return domListings;

@@ -46,6 +46,16 @@ describe('parseMercadoLivreSearch', () => {
     expect(out[0].demandSignalRaw).toBeUndefined();
   });
 
+  it('estado com formato desconhecido (results sem polycard) cai para os cards do DOM', () => {
+    const html = fixture('search-dom-only.html').replace(
+      '</body>',
+      '<script>_n.ctx.r={"appProps":{"pageProps":{"initialState":{"results":[{"novo_formato":{"id":"MLB1"}}]}}}};_n.ctx.r.assets={};</script></body>'
+    );
+    const out = parseMercadoLivreSearch(html, SEARCH_URL, 'suporte headset');
+    expect(out).toHaveLength(3);
+    expect(out[0].sourceUrl).toBe('https://produto.mercadolivre.com.br/MLB-5560009233');
+  });
+
   it('estado com results vazio → [] (0 resultados legítimo, não bloqueio)', () => {
     const html =
       '<html><body><script>_n.ctx.r={"appProps":{"pageProps":{"initialState":{"results":[]}}}};_n.ctx.r.assets={};</script></body></html>';

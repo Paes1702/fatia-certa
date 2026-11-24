@@ -38,6 +38,21 @@ describe('SourceCredentials', () => {
     expect(res.body.etsy.apiKey).toBe('k');
   });
 
+  it('apaga tokens OAuth antigos do Mercado Livre que sobraram no banco', async () => {
+    await mongoose.connection.db!.collection('sourceCredentials').insertOne({
+      _id: 'singleton' as unknown as mongoose.mongo.ObjectId,
+      mercadoLivre: { clientId: 'c', clientSecret: 's', accessToken: 'a', refreshToken: 'r' },
+      etsy: { apiKey: 'k' },
+    });
+
+    const res = await request(getTestApp()).get('/api/source-credentials');
+    expect(res.body.mercadoLivre).toBeUndefined();
+    expect(res.body.etsy.apiKey).toBe('k');
+
+    const raw = await mongoose.connection.db!.collection('sourceCredentials').findOne({});
+    expect(raw?.mercadoLivre).toBeUndefined();
+  });
+
   it('o fluxo OAuth do Mercado Livre não existe mais', async () => {
     const res = await request(getTestApp()).get('/api/auth/mercado-livre/start');
     expect(res.status).toBe(404);
